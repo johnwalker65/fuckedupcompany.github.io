@@ -10,7 +10,7 @@ const EN = {
   'Đánh dấu lô đất': 'Show plot', 'Rộng (m)': 'Width (m)', 'Sâu (m)': 'Depth (m)',
   'Lấy dữ liệu quanh đây': 'Load nearby data', 'Thử với khu giả lập': 'Try a sample area',
   'Ngày': 'Date', 'Xuân phân': 'Spring eq.', 'Hạ chí': 'Summer sol.', 'Thu phân': 'Autumn eq.', 'Đông chí': 'Winter sol.',
-  'Giờ mặt trời:': 'Solar time:', 'Cả bộ (PNG)': 'All (PNG)', 'Mô hình 3D': '3D model',
+  'Giờ mặt trời:': 'Solar time:', 'Phóng đại độ cao (3D):': 'Terrain exaggeration (3D):', 'Cả bộ (PNG)': 'All (PNG)', 'Mô hình 3D': '3D model',
   'Địa thế': 'Địa Thế', 'Đất nằm ở đâu, nắng gió ra sao, hàng xóm cao thấp thế nào.': 'Where the plot sits, how sun and wind reach it, how tall the neighbours are.',
   'Chọn một điểm trên bản đồ rồi bấm ': 'Pick a point on the map and click ', ', hoặc bấm ': ', or click ', ' để xem trước.': ' for a preview.',
   'Kéo chuột để xoay · cuộn để zoom · chuột phải để di chuyển': 'Drag to orbit · scroll to zoom · right-drag to pan',

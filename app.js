@@ -8,7 +8,7 @@ const state = {
   floors: 3, siteOn: true, siteW: 20, siteD: 30,
   style: 'thin', diagram: 'context',
   date: '2026-06-21', hour: 10,
-  data: null, demo: false, terrain: null, dataId: 0, view: '2d', wind: null, windKey: null, name: '@site',
+  exag: 2, data: null, demo: false, terrain: null, dataId: 0, view: '2d', wind: null, windKey: null, name: '@site',
 };
 
 /* ---------- phong cách ---------- */
@@ -265,10 +265,13 @@ function contourSet(T, R) {
   return { st, items };
 }
 const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-function rasterImg(T, R, fn, pixelated) {
+function gridCanvas(T, fn) {
   const n = T.n, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [r, gg, b, a] = fn(i, j), k = (j * n + i) * 4; im.data[k] = r; im.data[k + 1] = gg; im.data[k + 2] = b; im.data[k + 3] = a; }
-  g.putImageData(im, 0, 0);
+  g.putImageData(im, 0, 0); return c;
+}
+function rasterImg(T, R, fn, pixelated) {
+  const c = gridCanvas(T, fn);
   const o = T.cs / 2;
   return `<image href="${c.toDataURL('image/png')}" x="${r1(-R - o)}" y="${r1(-R - o)}" width="${r1(2 * R + 2 * o)}" height="${r1(2 * R + 2 * o)}" preserveAspectRatio="none" style="image-rendering:${pixelated ? 'pixelated' : 'auto'}"/>`;
 }
@@ -277,6 +280,28 @@ const hyp = t => { const f = Math.max(0, Math.min(1, t)) * (HYP.length - 1), i =
 const SLOPE_CLS = [2, 5, 10, 20], SLOPE_COL = ['#9fd18b', '#d7e57b', '#f5c64f', '#ee8a3a', '#c9302c'];
 const slopeCls = p => { let c = 0; while (c < 4 && p >= SLOPE_CLS[c]) c++; return c; };
 const noTerrain = (S, d, R, u, why) => ({ svg: layerRoads(S, d, R) + layerBuildings(S, d, R, () => S.bld) + `<text y="0" font-size="${r1(4 * u)}" text-anchor="middle" fill="${S.ink}">${tr('Không tải được số liệu địa hình', 'Terrain data unavailable')}</text>`, legend: [] });
+/* texture mặt đất cho 3D: nền + nước + cây xanh + đường + khu đất, vẽ từ trên xuống */
+function groundCanvas(T, S, d, R, mode, mixLand) {
+  const SZ = 2048, k = SZ / (2 * R), c = document.createElement('canvas'); c.width = c.height = SZ; const g = c.getContext('2d');
+  const X = x => (x + R) * k, Y = y => (y + R) * k, poly = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.closePath(); g.fill(); };
+  const line = (pts, col, w, dash) => { g.strokeStyle = col; g.lineWidth = Math.max(w * k, 1); g.lineCap = g.lineJoin = 'round'; g.setLineDash(dash ? [dash * k, dash * .7 * k] : []); g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.stroke(); };
+  g.fillStyle = S.land; g.fillRect(0, 0, SZ, SZ);
+  if (T && (mode === 'terrain' || mode === 'slope')) {
+    const range = Math.max(T.max - T.min, .01);
+    const base = gridCanvas(T, mode === 'terrain' ? (i, j) => [...hexRGB(hyp((T.z[j * T.n + i] - T.min) / range)), 255] : (i, j) => { const [gx, gy] = terrGrad(T, i, j); return [...hexRGB(SLOPE_COL[slopeCls(Math.hypot(gx, gy) * 100)]), 255]; });
+    g.imageSmoothingEnabled = mode === 'terrain'; const o = T.cs / 2;
+    g.drawImage(base, X(-R - o), Y(-R - o), (2 * R + 2 * o) * k, (2 * R + 2 * o) * k);
+  }
+  if (mode === 'landuse') d.landuse.forEach(l => poly(l.pts, mixLand(l.cat)));
+  d.water.forEach(p => poly(p, S.water)); d.waterways.forEach(w => line(w.pts, S.water, w.w));
+  d.greens.forEach(p => poly(p, S.green));
+  const rc = S.road === S.bg ? S.roadLine : S.road, ord = [4, 3, 2, 1, 0];
+  const RWd = [16, 12, 8, 2.5, 4];
+  for (const cl of ord) for (const r of d.roads) if (r.cls === cl) line(r.pts, cl === 3 ? S.roadLine : S.roadLine, cl === 3 ? 1.2 : RWd[cl] + 1.6, cl === 3 ? 3 : 0);
+  for (const cl of ord) if (cl !== 3) for (const r of d.roads) if (r.cls === cl) line(r.pts, rc, RWd[cl]);
+  if (state.siteOn) { const w = state.siteW / 2, h = state.siteD / 2; g.globalAlpha = .75; poly([[-w, -h], [w, -h], [w, h], [-w, h]], S.site); g.globalAlpha = 1; }
+  return c;
+}
 const outlineBld = (S, d, R) => `<g opacity=".5">` + layerBuildings(S, d, R, () => 'none', { line: S.ink, stroke: Math.max(R / 900, .25) }) + '</g>';
 
 /* ---------- vẽ SVG ---------- */
@@ -504,9 +529,13 @@ async function render() {
   $('#empty').classList.add('hidden');
   const D = DIAGRAMS[state.diagram], is3d = state.view === '3d';
   $('#canvas').classList.toggle('hidden', is3d); $('#canvas3d').classList.toggle('hidden', !is3d); $('#hint3d').classList.toggle('hidden', !is3d);
-  $('#sunCtl').classList.toggle('hidden', !(D.needsSun || is3d));
+  $('#sunCtl').classList.toggle('hidden', !(D.needsSun || is3d)); $('#terrCtl').classList.toggle('hidden', !is3d);
   if (is3d) {
     if (!window.View3D) { busy(true, tr('Đang nạp three.js…','Loading three.js…')); await new Promise(r => window.addEventListener('view3d-ready', r, { once: true })); busy(false); }
+    if (!(state.terrain && state.terrain.key === terrKey())) {
+      if (state.terrainTried !== terrKey()) { state.terrainTried = terrKey(); busy(true, tr('Đang tải số liệu địa hình…', 'Loading terrain data…')); try { await loadTerrain(); } catch (e) { state.terrain = null; setStatus(tr('Không tải được địa hình, hiển thị mặt đất phẳng: ', 'Terrain unavailable, showing flat ground: ') + e.message, true); } busy(false); }
+    }
+    $('#terrCtl').classList.remove('hidden');
     View3D.show($('#canvas3d'), ctx3d());
     const sp = sunAt(state.date, state.hour); $('#hourLbl').textContent = fmtHour(state.hour); $('#sunInfo').textContent = sunTxt(sp);
     return;
@@ -527,12 +556,13 @@ async function render() {
 
 const sunTxt = sp => tr(`Độ cao ${sp.alt.toFixed(1)}° · phương vị ${sp.az.toFixed(0)}° (từ Bắc, theo kim đồng hồ)`, `Altitude ${sp.alt.toFixed(1)}° · azimuth ${sp.az.toFixed(0)}° (clockwise from north)`);
 function ctx3d() {
-  const S = STYLES[state.style], m = state.diagram;
+  const S = STYLES[state.style], m = state.diagram, T3 = state.terrain && state.terrain.key === terrKey() ? state.terrain : null;
   const cl = h => mix(S.hLo, S.hHi, Math.min(1, Math.sqrt(h / 60)));
   const bldColor = m === 'heights' ? b => cl(b.h) : m === 'landuse' || m === 'stack' ? b => (m === 'stack' ? mix(S.bg, S.cat[b.cat], .55) : S.cat[b.cat]) : () => (S.bld === S.bg ? mix(S.bg, S.ink, .08) : S.bld);
   return { S, data: state.data, R: state.radius, mode: m, bldColor, mixLand: c => mix(S.bg, S.cat[c], .4), sun: sunAt(state.date, state.hour),
     siteOn: state.siteOn, siteW: state.siteW, siteD: state.siteD,
-    key: [state.dataId, state.style, m, state.siteOn, state.siteW, state.siteD, state.radius].join('|') };
+    terrain: T3, ex: state.exag, getGround: () => groundCanvas(T3, S, state.data, state.radius, m, c => mix(S.bg, S.cat[c], .4)),
+    key: [state.dataId, state.style, m, state.siteOn, state.siteW, state.siteD, state.radius, T3 ? 'T' : 'F', state.exag].join('|') };
 }
 
 function buildLists() {
@@ -683,6 +713,7 @@ function init() {
   $('#diagrams').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.diagram = b.dataset.k; buildLists(); render(); };
   $('#styles').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.style = b.dataset.k; buildLists(); render(); };
   $('#date').onchange = e => { state.date = e.target.value; render(); };
+  $('#exag').oninput = e => { state.exag = +e.target.value; $('#exagLbl').textContent = state.exag + '×'; render(); };
   $('#hour').oninput = e => { state.hour = +e.target.value; render(); };
   document.querySelectorAll('[data-date]').forEach(b => b.onclick = () => { state.date = new Date().getFullYear() + '-' + b.dataset.date; $('#date').value = state.date; render(); });
   $('#btnSvg').onclick = () => state.data && download(fname(state.diagram) + '.svg', new Blob([buildSVG(state.diagram)], { type: 'image/svg+xml' }));
