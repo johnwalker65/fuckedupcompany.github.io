@@ -100,12 +100,13 @@ function buildScene(c) {
   }
   // khu đất
   if (c.siteOn) {
-    const w = c.siteW / 2, h = c.siteD / 2;
-    if (!T) add(flat([[-w, -h], [w, -h], [w, h], [-w, h]], S.site, .5, mats), 'khu-dat-san');
-    const sy = hAt(0, 0);
-    const box = new THREE.Mesh(new THREE.BoxGeometry(c.siteW, 14, c.siteD), new THREE.MeshStandardMaterial({ color: col(S.site), transparent: true, opacity: .28, depthWrite: false }));
-    box.position.y = 7 + sy; box.name = 'khu-dat-khoi'; root.add(box);
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: col(S.site) })); edges.position.y = 7 + sy; root.add(edges);
+    const sp = c.sitePts;
+    if (!T) add(flat(sp, S.site, .5, mats), 'khu-dat-san');
+    const sy = T ? Math.min(...sp.map(p => hAt(p[0], p[1]))) : 0;
+    const bg2 = new THREE.ExtrudeGeometry(shapeOf(sp), { depth: 14, bevelEnabled: false }); bg2.rotateX(-Math.PI / 2); bg2.translate(0, sy, 0);
+    const box = new THREE.Mesh(bg2, new THREE.MeshStandardMaterial({ color: col(S.site), transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide }));
+    box.name = 'khu-dat-khoi'; root.add(box);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(bg2), new THREE.LineBasicMaterial({ color: col(S.site) })); root.add(edges);
   }
   // ánh sáng
   const amb = new THREE.HemisphereLight(0xffffff, 0x8a8f99, .75); scene.add(amb);
