@@ -4,7 +4,8 @@
 
 - Chọn vị trí: tìm địa chỉ, dán link Google Maps / toạ độ, hoặc click trên bản đồ.
 - Dữ liệu: OpenStreetMap (Overpass API) cho nhà, đường, cây, nước, công năng; Open-Meteo (ERA5) cho gió.
-- 10 loại bản vẽ: tổng quan, đặc và rỗng, mạng lưới đường, mảng xanh, sông hồ, chức năng lân cận, tầng cao, nắng và bóng (chọn ngày/giờ), hoa gió, chồng lớp.
+- 12 loại bản vẽ: tổng quan, đặc và rỗng, mạng lưới đường, mảng xanh, sông hồ, chức năng lân cận, tầng cao, địa hình (đồng mức + tô độ cao + đổ bóng nổi), độ dốc (phân cấp % + chiều dốc xuống), nắng và bóng (chọn ngày/giờ), hoa gió, chồng lớp.
+- Cao độ lấy từ tile Terrarium (AWS Open Data; SRTM ~30 m). Với lô đất nhỏ nên dùng bản đo đạc riêng. Đường đồng mức được xuất kèm cao độ trong DXF.
 
 - Xuất DXF (AutoCAD, R12 ASCII, đơn vị mét): chia layer NHA (có thickness = chiều cao), DUONG_*, NUOC, THAM_XANH, CAY, CHUC_NANG, RANH_DAT; gốc (0,0) là tâm khu đất, Bắc hướng +Y.
 - Xem 3D (three.js): xoay/zoom bằng chuột, bóng đổ theo ngày giờ, tô màu theo diagram đang chọn; xuất PNG và GLB (mở được trong Blender, 3ds Max).

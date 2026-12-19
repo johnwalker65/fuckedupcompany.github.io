@@ -8,7 +8,7 @@ const state = {
   floors: 3, siteOn: true, siteW: 20, siteD: 30,
   style: 'thin', diagram: 'context',
   date: '2026-06-21', hour: 10,
-  data: null, dataId: 0, view: '2d', wind: null, windKey: null, name: '@site',
+  data: null, demo: false, terrain: null, dataId: 0, view: '2d', wind: null, windKey: null, name: '@site',
 };
 
 /* ---------- phong cách ---------- */
@@ -185,6 +185,100 @@ async function loadWind() {
   state.wind = { tbl, n, calm, range: [f(start), f(end)] }; state.windKey = key;
 }
 
+
+/* ---------- địa hình (tile Terrarium trên AWS, nguồn SRTM/NED...) ---------- */
+const TERR_N = 81;
+const terrKey = () => [state.lat.toFixed(4), state.lon.toFixed(4), state.radius, state.demo ? 'demo' : 'osm'].join(',');
+async function loadTerrain() {
+  const key = terrKey(); if (state.terrain && state.terrain.key === key) return;
+  const R = state.radius, n = TERR_N, cs = 2 * R / (n - 1), z = new Float32Array(n * n);
+  if (state.demo) {
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = -R + i * cs, y = -R + j * cs;
+      z[j * n + i] = 8 + 14 * Math.exp(-((x - 140) ** 2 + (y + 110) ** 2) / (2 * 170 ** 2)) + x * 0.012 - y * 0.008 + 1.5 * Math.sin(x / 55) * Math.cos(y / 70); }
+  } else await sampleTerrarium(z, n, cs, R);
+  // làm mượt nhẹ (1-2-1) để bớt nhiễu bậc thang của dữ liệu 30 m
+  const tmp = new Float32Array(n * n);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) tmp[j * n + i] = (z[j * n + Math.max(i - 1, 0)] + 2 * z[j * n + i] + z[j * n + Math.min(i + 1, n - 1)]) / 4;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) z[j * n + i] = (tmp[Math.max(j - 1, 0) * n + i] + 2 * tmp[j * n + i] + tmp[Math.min(j + 1, n - 1) * n + i]) / 4;
+  }
+  let mn = 1e9, mx = -1e9; for (const v of z) { if (v < mn) mn = v; if (v > mx) mx = v; }
+  state.terrain = { key, n, cs, z, min: mn, max: mx };
+}
+async function sampleTerrarium(z, n, cs, R) {
+  const Z = R <= 500 ? 14 : 13, lat0 = state.lat, lon0 = state.lon;
+  const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540, S = 256 * 2 ** Z;
+  const world = (lat, lon) => { const sn = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360 * S, (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * S]; };
+  const A = world(lat0 + (R + 60) / ky, lon0 - (R + 60) / kx), B = world(lat0 - (R + 60) / ky, lon0 + (R + 60) / kx);
+  const tiles = {}, jobs = [];
+  for (let tx = Math.floor(A[0] / 256); tx <= Math.floor(B[0] / 256); tx++) for (let ty = Math.floor(A[1] / 256); ty <= Math.floor(B[1] / 256); ty++) {
+    jobs.push(new Promise((res, rej) => {
+      const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); tiles[tx + ',' + ty] = g.getImageData(0, 0, 256, 256).data; res(); };
+      im.onerror = () => rej(new Error('terrain tile ' + Z + '/' + tx + '/' + ty));
+      im.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${tx}/${ty}.png`;
+    }));
+  }
+  await Promise.all(jobs);
+  const el = (gx, gy) => { const tx = Math.floor(gx / 256), ty = Math.floor(gy / 256), d = tiles[tx + ',' + ty]; if (!d) return NaN; const k = ((gy - ty * 256) * 256 + (gx - tx * 256)) * 4; return d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768; };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = -R + i * cs, y = -R + j * cs, [px, py] = world(lat0 - y / ky, lon0 + x / kx), fx = px - .5, fy = py - .5, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+    const v = (el(x0, y0) * (1 - tx) + el(x0 + 1, y0) * tx) * (1 - ty) + (el(x0, y0 + 1) * (1 - tx) + el(x0 + 1, y0 + 1) * tx) * ty;
+    if (Number.isNaN(v)) throw new Error('terrain gap'); z[j * n + i] = v;
+  }
+}
+function terrGrad(T, i, j) { // độ dốc theo Đông và Bắc (m/m)
+  const n = T.n, z = T.z, i0 = Math.max(i - 1, 0), i1 = Math.min(i + 1, n - 1), j0 = Math.max(j - 1, 0), j1 = Math.min(j + 1, n - 1);
+  return [(z[j * n + i1] - z[j * n + i0]) / ((i1 - i0) * T.cs), -(z[j1 * n + i] - z[j0 * n + i]) / ((j1 - j0) * T.cs)];
+}
+function contourStep(T) {
+  const range = T.max - T.min; if (range < 0.3) return 0;
+  return [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200].find(v => range / v <= 14) || 500;
+}
+/* marching squares, nối đoạn thành polyline */
+function contourLines(T, level, R) {
+  const n = T.n, z = T.z, cs = T.cs, pos = {}, adj = {};
+  const P = (kind, i, j, a, b) => { const k = kind + i + ',' + j; if (!pos[k]) { const t = (level - a) / (b - a); pos[k] = kind === 'h' ? [-R + (i + t) * cs, -R + j * cs] : [-R + i * cs, -R + (j + t) * cs]; } return k; };
+  const link = (a, b) => { (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a); };
+  const TAB = { 1: [['L', 'T']], 2: [['T', 'R']], 3: [['L', 'R']], 4: [['R', 'B']], 5: [['L', 'T'], ['R', 'B']], 6: [['T', 'B']], 7: [['L', 'B']], 8: [['L', 'B']], 9: [['T', 'B']], 10: [['T', 'R'], ['L', 'B']], 11: [['R', 'B']], 12: [['L', 'R']], 13: [['T', 'R']], 14: [['L', 'T']] };
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+    const a = z[j * n + i], b = z[j * n + i + 1], c = z[(j + 1) * n + i + 1], d = z[(j + 1) * n + i];
+    const code = (a >= level ? 1 : 0) | (b >= level ? 2 : 0) | (c >= level ? 4 : 0) | (d >= level ? 8 : 0);
+    if (!TAB[code]) continue;
+    const E = { T: () => P('h', i, j, a, b), R: () => P('v', i + 1, j, b, c), B: () => P('h', i, j + 1, d, c), L: () => P('v', i, j, a, d) };
+    for (const [e1, e2] of TAB[code]) link(E[e1](), E[e2]());
+  }
+  const seen = new Set(), out = [];
+  const walk = (start) => { const line = [start]; seen.add(start); let cur = start, prev = null;
+    for (;;) { const nx = (adj[cur] || []).find(k => k !== prev && !seen.has(k)); if (!nx) break; line.push(nx); seen.add(nx); prev = cur; cur = nx; }
+    return line; };
+  for (const k of Object.keys(adj)) if (!seen.has(k) && adj[k].length === 1) out.push(walk(k).map(q => pos[q]));   // đường hở
+  for (const k of Object.keys(adj)) if (!seen.has(k)) { const l = walk(k).map(q => pos[q]); l.push(l[0]); out.push(l); }     // đường kín
+  return out;
+}
+function contourSet(T, R) {
+  const st = contourStep(T); if (!st) return { st: 0, items: [] };
+  const items = []; for (let lv = Math.ceil(T.min / st) * st; lv <= T.max; lv += st) {
+    const idx = Math.round(lv / st) % 5 === 0;
+    for (const pts of contourLines(T, lv, R)) if (pts.length > 2) items.push({ lv: Math.round(lv * 100) / 100, idx, pts });
+  }
+  return { st, items };
+}
+const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function rasterImg(T, R, fn, pixelated) {
+  const n = T.n, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [r, gg, b, a] = fn(i, j), k = (j * n + i) * 4; im.data[k] = r; im.data[k + 1] = gg; im.data[k + 2] = b; im.data[k + 3] = a; }
+  g.putImageData(im, 0, 0);
+  const o = T.cs / 2;
+  return `<image href="${c.toDataURL('image/png')}" x="${r1(-R - o)}" y="${r1(-R - o)}" width="${r1(2 * R + 2 * o)}" height="${r1(2 * R + 2 * o)}" preserveAspectRatio="none" style="image-rendering:${pixelated ? 'pixelated' : 'auto'}"/>`;
+}
+const HYP = ['#cfe3c0', '#e6e3a8', '#d9bf8c', '#b48a63', '#8a6a50'];
+const hyp = t => { const f = Math.max(0, Math.min(1, t)) * (HYP.length - 1), i = Math.min(HYP.length - 2, Math.floor(f)); return mix(HYP[i], HYP[i + 1], f - i); };
+const SLOPE_CLS = [2, 5, 10, 20], SLOPE_COL = ['#9fd18b', '#d7e57b', '#f5c64f', '#ee8a3a', '#c9302c'];
+const slopeCls = p => { let c = 0; while (c < 4 && p >= SLOPE_CLS[c]) c++; return c; };
+const noTerrain = (S, d, R, u, why) => ({ svg: layerRoads(S, d, R) + layerBuildings(S, d, R, () => S.bld) + `<text y="0" font-size="${r1(4 * u)}" text-anchor="middle" fill="${S.ink}">${tr('Không tải được số liệu địa hình', 'Terrain data unavailable')}</text>`, legend: [] });
+const outlineBld = (S, d, R) => `<g opacity=".5">` + layerBuildings(S, d, R, () => 'none', { line: S.ink, stroke: Math.max(R / 900, .25) }) + '</g>';
+
 /* ---------- vẽ SVG ---------- */
 const r1 = v => Math.round(v * 10) / 10;
 const path = (pts, close = true) => 'M' + pts.map(p => r1(p[0]) + ' ' + r1(p[1])).join('L') + (close ? 'Z' : '');
@@ -295,6 +389,40 @@ const DIAGRAMS = {
     const cl = h => mix(S.hLo, S.hHi, Math.min(1, Math.sqrt(h / 60)));
     return { svg: layerRoads(S, d, R) + layerBuildings(S, d, R, b => cl(b.h)) + layerSite(S, R, u),
       legend: [[cl(3), '≤ 3 m'], [cl(10), '10 m'], [cl(25), '25 m'], [cl(60), '≥ 60 m'], [S.site, tr('Khu đất','Plot')]], extra: tr(' · chiều cao thiếu số liệu = ' + state.floors + ' tầng', ' · missing heights = ' + state.floors + ' floors') }; } },
+  terrain: { name: 'Địa hình', en: 'Terrain', needsTerrain: true, draw(S, d, R, u) {
+    const T = state.terrain; if (!T || T.key !== terrKey()) return noTerrain(S, d, R, u);
+    const range = Math.max(T.max - T.min, 0.01), ex = Math.max(1, Math.min(10, R / (range * 4))), n = T.n;
+    const lAz = 315 * Math.PI / 180, lAlt = 45 * Math.PI / 180, flat = Math.sin(lAlt);
+    const img = rasterImg(T, R, (i, j) => {
+      const [gx, gy] = terrGrad(T, i, j), nx = -ex * gx, ny = -ex * gy, nl = Math.hypot(nx, ny, 1);
+      const sh = (nx * Math.sin(lAz) * Math.cos(lAlt) + ny * Math.cos(lAz) * Math.cos(lAlt) + Math.sin(lAlt)) / nl;
+      const f = Math.max(.6, Math.min(1.3, sh / flat)), base = hexRGB(hyp((T.z[j * n + i] - T.min) / range));
+      return [Math.min(255, base[0] * f), Math.min(255, base[1] * f), Math.min(255, base[2] * f), 255];
+    }, false);
+    const cs = contourSet(T, R); let lines = '', labels = '';
+    for (const c of cs.items) {
+      lines += `<path d="${path(c.pts, false)}" fill="none" stroke="#5a4630" stroke-width="${r1(R / (c.idx ? 500 : 1000))}" stroke-linejoin="round"/>`;
+      if (c.idx && c.pts.length > 12) { const m = c.pts[c.pts.length >> 1]; labels += `<text x="${r1(m[0])}" y="${r1(m[1])}" font-size="${r1(2.2 * u)}" text-anchor="middle" fill="#3a2c1c" stroke="#fff" stroke-width="${r1(u * .5)}" stroke-opacity=".7" paint-order="stroke">${Math.round(c.lv * 10) / 10}</text>`; }
+    }
+    const z0 = T.z[(n >> 1) * n + (n >> 1)];
+    return { svg: img + lines + labels + outlineBld(S, d, R) + layerSite(S, R, u),
+      legend: [[hyp(0), tr('Thấp ', 'Low ') + T.min.toFixed(1) + ' m'], [hyp(.5), ((T.min + T.max) / 2).toFixed(1) + ' m'], [hyp(1), tr('Cao ', 'High ') + T.max.toFixed(1) + ' m'], ['#5a4630', tr('Đường đồng mức ', 'Contour ') + (cs.st || '—') + ' m', 'line'], [S.site, tr('Khu đất', 'Plot')]],
+      extra: tr(` · cao độ tại khu đất ${z0.toFixed(1)} m · chênh cao ${range.toFixed(1)} m`, ` · plot elevation ${z0.toFixed(1)} m · relief ${range.toFixed(1)} m`) }; } },
+  slope: { name: 'Độ dốc', en: 'Slope', needsTerrain: true, draw(S, d, R, u) {
+    const T = state.terrain; if (!T || T.key !== terrKey()) return noTerrain(S, d, R, u);
+    const n = T.n; let sum = 0;
+    const img = rasterImg(T, R, (i, j) => { const [gx, gy] = terrGrad(T, i, j), pc = Math.hypot(gx, gy) * 100; sum += pc; const c = hexRGB(SLOPE_COL[slopeCls(pc)]); return [c[0], c[1], c[2], 235]; }, true);
+    let arr = ''; const k = 6, ah = T.cs * k * .38;
+    for (let j = (k >> 1); j < n; j += k) for (let i = (k >> 1); i < n; i += k) {
+      const [gx, gy] = terrGrad(T, i, j), m = Math.hypot(gx, gy); if (m * 100 < 2) continue;
+      const x = -R + i * T.cs, y = -R + j * T.cs, dx = -gx / m, dy = gy / m, L = ah * Math.min(1, .5 + m * 3); // xuống dốc (y bản đồ hướng Nam)
+      const x1 = x + dx * L, y1 = y + dy * L, hx = -dy, hy = dx, hs = L * .3;
+      arr += `M${r1(x - dx * L * .3)} ${r1(y - dy * L * .3)}L${r1(x1)} ${r1(y1)}M${r1(x1 - dx * hs + hx * hs * .6)} ${r1(y1 - dy * hs + hy * hs * .6)}L${r1(x1)} ${r1(y1)}L${r1(x1 - dx * hs - hx * hs * .6)} ${r1(y1 - dy * hs - hy * hs * .6)}`;
+    }
+    const cl = ['< 2%', '2–5%', '5–10%', '10–20%', '> 20%'], avg = sum / (n * n), gp = terrGrad(T, n >> 1, n >> 1), sp0 = Math.hypot(gp[0], gp[1]) * 100;
+    return { svg: img + `<path d="${arr}" fill="none" stroke="${S.ink}" stroke-opacity=".6" stroke-width="${r1(R / 700)}" stroke-linecap="round"/>` + outlineBld(S, d, R) + layerSite(S, R, u),
+      legend: SLOPE_COL.map((c, q) => [c, cl[q]]).concat([[S.ink, tr('Chiều dốc xuống', 'Downhill'), 'line'], [S.site, tr('Khu đất', 'Plot')]]),
+      extra: tr(` · độ dốc tại khu đất ${sp0.toFixed(1)}% · trung bình ${avg.toFixed(1)}%`, ` · slope at plot ${sp0.toFixed(1)}% · average ${avg.toFixed(1)}%`) }; } },
   sun: { name: 'Nắng và bóng', en: 'Sun and shadow', needsSun: true, draw(S, d, R, u) {
     const sp = sunAt(state.date, state.hour);
     let sh = '';
@@ -388,6 +516,11 @@ async function render() {
     try { await loadWind(); } catch (e) { setStatus(tr('Không tải được số liệu gió: ','Could not load wind data: ') + e.message, true); }
     busy(false); if (tok !== renderToken) return;
   }
+  if (D.needsTerrain && !(state.terrain && state.terrain.key === terrKey())) {
+    const tok = ++renderToken; busy(true, tr('Đang tải số liệu địa hình…', 'Loading terrain data…'));
+    try { await loadTerrain(); } catch (e) { state.terrain = null; setStatus(tr('Không tải được địa hình: ', 'Could not load terrain: ') + e.message, true); }
+    busy(false); if (tok !== renderToken) return;
+  }
   $('#canvas').innerHTML = buildSVG(state.diagram);
   if (D.needsSun) { const sp = sunAt(state.date, state.hour); $('#hourLbl').textContent = fmtHour(state.hour); $('#sunInfo').textContent = sunTxt(sp); }
 }
@@ -451,7 +584,7 @@ function readInputs() {
 }
 
 async function load(demo) {
-  readInputs();
+  readInputs(); state.demo = !!demo;
   setStatus(''); busy(true, demo ? tr('Đang dựng khu giả lập…','Building sample area…') : tr('Đang tải dữ liệu OpenStreetMap…','Loading OpenStreetMap data…'));
   try {
     if (demo) { state.dataId++; state.data = demoModel(state.radius, state.floors); state.name = '@demo'; state.lat = 21.0285; state.lon = 105.8542; setLoc(state.lat, state.lon); state.wind = null; }
@@ -492,18 +625,18 @@ async function exportAll() {
 /* ---------- xuất DXF (ASCII R12, đơn vị mét, Bắc hướng lên trên trục Y) ---------- */
 const DXF_LAYERS = [
   ['RANH_DAT', 1], ['NHA', 7], ['DUONG_TRUC_CHINH', 5], ['DUONG_CHINH', 4], ['DUONG_KHU_VUC', 3], ['DUONG_BO_HEM', 8], ['DUONG_DICH_VU', 9],
-  ['NUOC', 4], ['KENH_RACH', 4], ['THAM_XANH', 3], ['CAY', 92], ['CHUC_NANG', 6], ['GHI_CHU', 2],
+  ['NUOC', 4], ['KENH_RACH', 4], ['THAM_XANH', 3], ['CAY', 92], ['CHUC_NANG', 6], ['DONG_MUC', 8], ['DONG_MUC_CHINH', 30], ['GHI_CHU', 2],
 ];
-const DXF_EN = { RANH_DAT: 'PLOT', NHA: 'BUILDING', DUONG_TRUC_CHINH: 'ROAD_ARTERIAL', DUONG_CHINH: 'ROAD_MAIN', DUONG_KHU_VUC: 'ROAD_LOCAL', DUONG_BO_HEM: 'PATH_ALLEY', DUONG_DICH_VU: 'ROAD_SERVICE', NUOC: 'WATER', KENH_RACH: 'WATERWAY', THAM_XANH: 'GREEN', CAY: 'TREE', CHUC_NANG: 'LANDUSE', GHI_CHU: 'NOTES' };
+const DXF_EN = { RANH_DAT: 'PLOT', NHA: 'BUILDING', DUONG_TRUC_CHINH: 'ROAD_ARTERIAL', DUONG_CHINH: 'ROAD_MAIN', DUONG_KHU_VUC: 'ROAD_LOCAL', DUONG_BO_HEM: 'PATH_ALLEY', DUONG_DICH_VU: 'ROAD_SERVICE', NUOC: 'WATER', KENH_RACH: 'WATERWAY', THAM_XANH: 'GREEN', CAY: 'TREE', CHUC_NANG: 'LANDUSE', DONG_MUC: 'CONTOUR', DONG_MUC_CHINH: 'CONTOUR_INDEX', GHI_CHU: 'NOTES' };
 const ly = n => (LANG.v === 'en' ? DXF_EN[n] : n);
 function buildDXF() {
   const d = state.data, R = state.radius, out = [];
   const g = (c, v) => out.push(String(c), String(v));
   const num = v => (Math.round(v * 1000) / 1000).toString();
-  const pl = (layer, pts, closed, thick) => {
+  const pl = (layer, pts, closed, thick, z = 0) => {
     if (pts.length < 2) return;
-    g(0, 'POLYLINE'); g(8, layer); g(66, 1); g(10, 0); g(20, 0); g(30, 0); if (thick) g(39, num(thick)); g(70, closed ? 1 : 0);
-    for (const p of pts) { g(0, 'VERTEX'); g(8, layer); g(10, num(p[0])); g(20, num(-p[1])); g(30, 0); }
+    g(0, 'POLYLINE'); g(8, layer); g(66, 1); g(10, 0); g(20, 0); g(30, num(z)); if (thick) g(39, num(thick)); g(70, closed ? 1 : 0);
+    for (const p of pts) { g(0, 'VERTEX'); g(8, layer); g(10, num(p[0])); g(20, num(-p[1])); g(30, num(z)); }
     g(0, 'SEQEND'); g(8, layer);
   };
   const ring = pts => { // bỏ điểm cuối trùng điểm đầu
@@ -526,6 +659,7 @@ function buildDXF() {
   for (const p of d.greens) if (near(p)) pl(ly('THAM_XANH'), ring(p), true);
   for (const l of d.landuse) if (near(l.pts)) pl(ly('CHUC_NANG'), ring(l.pts), true);
   for (const t of d.trees) if (Math.abs(t[0]) < R * 1.2 && Math.abs(t[1]) < R * 1.2) { g(0, 'CIRCLE'); g(8, ly('CAY')); g(10, num(t[0])); g(20, num(-t[1])); g(30, 0); g(40, 3); }
+  if (state.terrain && state.terrain.key === terrKey()) for (const c of contourSet(state.terrain, R).items) pl(ly(c.idx ? 'DONG_MUC_CHINH' : 'DONG_MUC'), c.pts, false, 0, c.lv);
   if (state.siteOn) { const w = state.siteW / 2, h = state.siteD / 2; pl(ly('RANH_DAT'), [[-w, -h], [w, -h], [w, h], [-w, h]], true); }
   // ghi chú
   const txt = (y, t) => { g(0, 'TEXT'); g(8, ly('GHI_CHU')); g(10, num(-R)); g(20, num(y)); g(30, 0); g(40, num(Math.max(R / 60, 2))); g(1, t); };
