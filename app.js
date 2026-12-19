@@ -484,6 +484,51 @@ async function exportAll() {
   } finally { state.diagram = keep; busy(false); }
 }
 
+
+/* ---------- xuất DXF (ASCII R12, đơn vị mét, Bắc hướng lên trên trục Y) ---------- */
+const DXF_LAYERS = [
+  ['RANH_DAT', 1], ['NHA', 7], ['DUONG_TRUC_CHINH', 5], ['DUONG_CHINH', 4], ['DUONG_KHU_VUC', 3], ['DUONG_BO_HEM', 8], ['DUONG_DICH_VU', 9],
+  ['NUOC', 4], ['KENH_RACH', 4], ['THAM_XANH', 3], ['CAY', 92], ['CHUC_NANG', 6], ['GHI_CHU', 2],
+];
+function buildDXF() {
+  const d = state.data, R = state.radius, out = [];
+  const g = (c, v) => out.push(String(c), String(v));
+  const num = v => (Math.round(v * 1000) / 1000).toString();
+  const pl = (layer, pts, closed, thick) => {
+    if (pts.length < 2) return;
+    g(0, 'POLYLINE'); g(8, layer); g(66, 1); g(10, 0); g(20, 0); g(30, 0); if (thick) g(39, num(thick)); g(70, closed ? 1 : 0);
+    for (const p of pts) { g(0, 'VERTEX'); g(8, layer); g(10, num(p[0])); g(20, num(-p[1])); g(30, 0); }
+    g(0, 'SEQEND'); g(8, layer);
+  };
+  const ring = pts => { // bỏ điểm cuối trùng điểm đầu
+    const a = pts[0], b = pts[pts.length - 1]; return a[0] === b[0] && a[1] === b[1] ? pts.slice(0, -1) : pts;
+  };
+  const near = pts => pts.some(p => Math.abs(p[0]) < R * 1.2 && Math.abs(p[1]) < R * 1.2);
+  // header + bảng layer
+  g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1009'); g(9, '$INSBASE'); g(10, 0); g(20, 0); g(30, 0); g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'TABLES');
+  g(0, 'TABLE'); g(2, 'LTYPE'); g(70, 1); g(0, 'LTYPE'); g(2, 'CONTINUOUS'); g(70, 0); g(3, 'Solid line'); g(72, 65); g(73, 0); g(40, 0); g(0, 'ENDTAB');
+  g(0, 'TABLE'); g(2, 'LAYER'); g(70, DXF_LAYERS.length);
+  for (const [n, c] of DXF_LAYERS) { g(0, 'LAYER'); g(2, n); g(70, 0); g(62, c); g(6, 'CONTINUOUS'); }
+  g(0, 'ENDTAB'); g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'ENTITIES');
+  for (const b of d.buildings) if (near(b.pts)) pl('NHA', ring(b.pts), true, b.h);
+  const roadLayer = ['DUONG_TRUC_CHINH', 'DUONG_CHINH', 'DUONG_KHU_VUC', 'DUONG_BO_HEM', 'DUONG_DICH_VU'];
+  for (const r of d.roads) if (near(r.pts)) pl(roadLayer[r.cls], r.pts, false);
+  for (const w of d.water) if (near(w)) pl('NUOC', ring(w), true);
+  for (const w of d.waterways) if (near(w.pts)) pl('KENH_RACH', w.pts, false);
+  for (const p of d.greens) if (near(p)) pl('THAM_XANH', ring(p), true);
+  for (const l of d.landuse) if (near(l.pts)) pl('CHUC_NANG', ring(l.pts), true);
+  for (const t of d.trees) if (Math.abs(t[0]) < R * 1.2 && Math.abs(t[1]) < R * 1.2) { g(0, 'CIRCLE'); g(8, 'CAY'); g(10, num(t[0])); g(20, num(-t[1])); g(30, 0); g(40, 3); }
+  if (state.siteOn) { const w = state.siteW / 2, h = state.siteD / 2; pl('RANH_DAT', [[-w, -h], [w, -h], [w, h], [-w, h]], true); }
+  // ghi chú
+  const txt = (y, t) => { g(0, 'TEXT'); g(8, 'GHI_CHU'); g(10, num(-R)); g(20, num(y)); g(30, 0); g(40, num(Math.max(R / 60, 2))); g(1, t); };
+  txt(R + R / 20, `Dia The - ${state.name} - ban kinh ${state.radius} m`);
+  txt(R + R / 10, `Tam: ${state.lat.toFixed(6)}, ${state.lon.toFixed(6)} (goc 0,0) - don vi: met - Bac huong len +Y`);
+  g(0, 'ENDSEC'); g(0, 'EOF');
+  return out.join('\r\n') + '\r\n';
+}
+
 function init() {
   buildLists(); initMap();
   $('#lat').value = state.lat.toFixed(5); $('#lon').value = state.lon.toFixed(5);
@@ -504,6 +549,7 @@ function init() {
   $('#btnGlb').onclick = async () => { if (!state.data) return; if (!window.View3D) return setStatus('three.js chưa nạp xong, thử lại.', true); busy(true, 'Đang xuất GLB…'); try { download(`diathe-3d-${state.style}.glb`, await View3D.glb(ctx3d())); } catch (e) { setStatus('Lỗi xuất GLB: ' + e.message, true); } busy(false); };
   const setView = v => { state.view = v; $('#v2d').classList.toggle('on', v === '2d'); $('#v3d').classList.toggle('on', v === '3d'); if (v === '2d' && window.View3D) View3D.hide(); render(); };
   $('#v2d').onclick = () => setView('2d'); $('#v3d').onclick = () => setView('3d');
+  $('#btnDxf').onclick = () => { if (!state.data) return; download('diathe-cad.dxf', new Blob([buildDXF()], { type: 'application/dxf' })); setStatus('Đã xuất DXF: gốc (0,0) là tâm khu đất, đơn vị mét, nhà có thickness = chiều cao.'); };
   $('#btnAll').onclick = () => state.data && exportAll();
   $('#hourLbl').textContent = fmtHour(state.hour);
 }

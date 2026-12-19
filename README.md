@@ -6,6 +6,7 @@
 - Dữ liệu: OpenStreetMap (Overpass API) cho nhà, đường, cây, nước, công năng; Open-Meteo (ERA5) cho gió.
 - 10 loại bản vẽ: tổng quan, đặc và rỗng, mạng lưới đường, mảng xanh, sông hồ, chức năng lân cận, tầng cao, nắng và bóng (chọn ngày/giờ), hoa gió, chồng lớp.
 
+- Xuất DXF (AutoCAD, R12 ASCII, đơn vị mét): chia layer NHA (có thickness = chiều cao), DUONG_*, NUOC, THAM_XANH, CAY, CHUC_NANG, RANH_DAT; gốc (0,0) là tâm khu đất, Bắc hướng +Y.
 - Xem 3D (three.js): xoay/zoom bằng chuột, bóng đổ theo ngày giờ, tô màu theo diagram đang chọn; xuất PNG và GLB (mở được trong Blender, 3ds Max).
 - "Thử với khu giả lập" chạy offline để thử giao diện.
 
