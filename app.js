@@ -2,9 +2,12 @@
 /* Địa Thế – đọc thế đất trước khi vẽ (thuần client, dữ liệu OpenStreetMap + Open-Meteo) */
 const $ = s => document.querySelector(s);
 
+/* Vị trí mặc định: chợ Bến Thành, TP.HCM */
+const DEFAULT_LOC = [10.77253, 106.69800];
+
 /* ---------- trạng thái ---------- */
 const state = {
-  lat: 21.0285, lon: 105.8542, radius: 400,
+  lat: DEFAULT_LOC[0], lon: DEFAULT_LOC[1], radius: 400,
   floors: 3, siteOn: true, siteW: 20, siteD: 30,
   style: 'thin', diagram: 'context',
   date: '2026-06-21', hour: 10,
@@ -657,8 +660,8 @@ function initMap() {
   marker = L.marker([state.lat, state.lon], { draggable: true }).addTo(map);
   circle = L.circle([state.lat, state.lon], { radius: state.radius, color: '#e8483a', weight: 1, fillOpacity: .06 }).addTo(map);
   drawLayer = L.layerGroup().addTo(map);
-  map.on('click', e => { if (state.drawing) { state.drawPts.push([e.latlng.lat, e.latlng.lng]); drawRedraw(); } else setLoc(e.latlng.lat, e.latlng.lng, false); });
-  marker.on('dragend', () => { const p = marker.getLatLng(); setLoc(p.lat, p.lng, false); });
+  map.on('click', e => { state.userPicked = true; if (state.drawing) { state.drawPts.push([e.latlng.lat, e.latlng.lng]); drawRedraw(); } else setLoc(e.latlng.lat, e.latlng.lng, false); });
+  marker.on('dragend', () => { state.userPicked = true; const p = marker.getLatLng(); setLoc(p.lat, p.lng, false); });
 }
 
 /* vẽ ranh lô đất trên bản đồ */
@@ -692,6 +695,16 @@ function setLoc(lat, lon, pan = true, name) {
   if (pan) map.setView([lat, lon], Math.max(map.getZoom(), 15));
 }
 
+function locateMe(auto) {
+  if (!navigator.geolocation) { if (!auto) setStatus(tr('Trình duyệt không hỗ trợ định vị.', 'This browser does not support geolocation.'), true); return; }
+  if (!auto) setStatus(tr('Đang xác định vị trí…', 'Locating…'));
+  navigator.geolocation.getCurrentPosition(pos => {
+    if (auto && (state.userPicked || state.data)) return;
+    setLoc(pos.coords.latitude, pos.coords.longitude, false); state.name = '@site'; map.setView([pos.coords.latitude, pos.coords.longitude], 16);
+    state.userPicked = !!auto ? state.userPicked : true;
+    setStatus(tr('Đã đặt vị trí theo vị trí hiện tại của bạn. Bấm “Lấy dữ liệu quanh đây” để tải.', 'Location set to your current position. Click “Load nearby data” to load.'));
+  }, err => { if (!auto) setStatus(tr('Không lấy được vị trí: ', 'Could not get your location: ') + err.message, true); }, { timeout: 12000, maximumAge: 600000 });
+}
 function parseLocation(txt) {
   txt = txt.trim();
   let m = txt.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || txt.match(/[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/) || txt.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || txt.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
@@ -700,6 +713,7 @@ function parseLocation(txt) {
 async function search() {
   const q = $('#q').value.trim(); if (!q) return;
   const ll = parseLocation(q);
+  state.userPicked = true;
   if (ll) { setLoc(ll[0], ll[1]); state.name = '@site'; return setStatus(tr('Đã đặt vị trí từ toạ độ / link.','Location set from coordinates / link.')); }
   if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl)/.test(q)) return setStatus(tr('Link rút gọn không đọc được. Hãy mở link rồi dán link dài hoặc toạ độ.','Short links cannot be read. Open the link and paste the long URL or coordinates.'), true);
   setStatus(tr('Đang tìm…','Searching…'));
@@ -722,7 +736,7 @@ async function load(demo) {
   readInputs(); state.demo = !!demo;
   setStatus(''); busy(true, demo ? tr('Đang dựng khu giả lập…','Building sample area…') : tr('Đang tải dữ liệu OpenStreetMap…','Loading OpenStreetMap data…'));
   try {
-    if (demo) { state.plotPoly = null; state.dataId++; state.data = demoModel(state.radius, state.floors); state.name = '@demo'; state.lat = 21.0285; state.lon = 105.8542; setLoc(state.lat, state.lon); state.wind = null; }
+    if (demo) { state.plotPoly = null; state.dataId++; state.data = demoModel(state.radius, state.floors); state.name = '@demo'; state.lat = DEFAULT_LOC[0]; state.lon = DEFAULT_LOC[1]; setLoc(state.lat, state.lon); state.wind = null; }
     else {
       const osm = await fetchOSM(state.lat, state.lon, state.radius);
       state.dataId++; state.data = buildModel(osm, state.lat, state.lon, state.floors);
@@ -747,7 +761,8 @@ function toPng(svgText, w = 3200) {
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
   });
 }
-const fname = k => `diathe-${k}-${state.style}`;
+const pfx = () => tr('diathe', 'layland');
+const fname = k => `${pfx()}-${k}-${state.style}`;
 async function exportAll() {
   busy(true, tr('Đang xuất…','Exporting…'));
   const keep = state.diagram;
@@ -799,7 +814,7 @@ function buildDXF() {
   if (state.siteOn) pl(ly('RANH_DAT'), plotPts(), true);
   // ghi chú
   const txt = (y, t) => { g(0, 'TEXT'); g(8, ly('GHI_CHU')); g(10, num(-R)); g(20, num(y)); g(30, 0); g(40, num(Math.max(R / 60, 2))); g(1, t); };
-  txt(R + R / 20, `Dia The - ${pname().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')} - ${tr('ban kinh','radius')} ${state.radius} m`);
+  txt(R + R / 20, `${tr('Dia The', 'Lay of the Land')} - ${pname().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')} - ${tr('ban kinh','radius')} ${state.radius} m`);
   txt(R + R / 10, tr(`Tam: ${state.lat.toFixed(6)}, ${state.lon.toFixed(6)} (goc 0,0) - don vi: met - Bac huong len +Y`, `Centre: ${state.lat.toFixed(6)}, ${state.lon.toFixed(6)} (origin 0,0) - units: metres - North is +Y`));
   g(0, 'ENDSEC'); g(0, 'EOF');
   return out.join('\r\n') + '\r\n';
@@ -807,6 +822,7 @@ function buildDXF() {
 
 function init() {
   applyStatic(); buildLists(); initMap();
+  $('#btnLocate').onclick = () => locateMe(false); locateMe(true);
   $('#btnDraw').onclick = drawStart; $('#btnDrawDone').onclick = drawDone; $('#btnDrawUndo').onclick = () => { state.drawPts.pop(); drawRedraw(); }; $('#btnDrawClear').onclick = drawClear; $('#btnMapBig').onclick = toggleMapBig;
   drawRedraw();
   document.querySelectorAll('.lang button').forEach(b => b.onclick = () => { LANG.v = b.dataset.l; localStorage.setItem('dt-lang', LANG.v); applyStatic(); buildLists(); setStatus(''); if (state.data) render(); });
@@ -827,11 +843,11 @@ function init() {
   $('#hour').oninput = e => { state.hour = +e.target.value; render(); };
   document.querySelectorAll('[data-date]').forEach(b => b.onclick = () => { state.date = new Date().getFullYear() + '-' + b.dataset.date; $('#date').value = state.date; render(); });
   $('#btnSvg').onclick = () => state.data && download(fname(state.diagram) + '.svg', new Blob([buildSVG(state.diagram)], { type: 'image/svg+xml' }));
-  $('#btnPng').onclick = async () => { if (!state.data) return; if (state.view === '3d' && window.View3D) download(`diathe-3d-${state.style}.png`, await View3D.png()); else download(fname(state.diagram) + '.png', await toPng(buildSVG(state.diagram))); };
-  $('#btnGlb').onclick = async () => { if (!state.data) return; if (!window.View3D) return setStatus(tr('three.js chưa nạp xong, thử lại.','three.js is still loading, try again.'), true); busy(true, tr('Đang xuất GLB…','Exporting GLB…')); try { download(`diathe-3d-${state.style}.glb`, await View3D.glb(ctx3d())); } catch (e) { setStatus(tr('Lỗi xuất GLB: ','GLB export error: ') + e.message, true); } busy(false); };
+  $('#btnPng').onclick = async () => { if (!state.data) return; if (state.view === '3d' && window.View3D) download(`${pfx()}-3d-${state.style}.png`, await View3D.png()); else download(fname(state.diagram) + '.png', await toPng(buildSVG(state.diagram))); };
+  $('#btnGlb').onclick = async () => { if (!state.data) return; if (!window.View3D) return setStatus(tr('three.js chưa nạp xong, thử lại.','three.js is still loading, try again.'), true); busy(true, tr('Đang xuất GLB…','Exporting GLB…')); try { download(`${pfx()}-3d-${state.style}.glb`, await View3D.glb(ctx3d())); } catch (e) { setStatus(tr('Lỗi xuất GLB: ','GLB export error: ') + e.message, true); } busy(false); };
   const setView = v => { state.view = v; $('#v2d').classList.toggle('on', v === '2d'); $('#v3d').classList.toggle('on', v === '3d'); if (v === '2d' && window.View3D) View3D.hide(); render(); };
   $('#v2d').onclick = () => setView('2d'); $('#v3d').onclick = () => setView('3d');
-  $('#btnDxf').onclick = () => { if (!state.data) return; download('diathe-cad.dxf', new Blob([buildDXF()], { type: 'application/dxf' })); setStatus(tr('Đã xuất DXF: gốc (0,0) là tâm khu đất, đơn vị mét, nhà có thickness = chiều cao.','DXF exported: origin (0,0) is the plot centre, units are metres, buildings carry thickness = height.')); };
+  $('#btnDxf').onclick = () => { if (!state.data) return; download(pfx() + '-cad.dxf', new Blob([buildDXF()], { type: 'application/dxf' })); setStatus(tr('Đã xuất DXF: gốc (0,0) là tâm khu đất, đơn vị mét, nhà có thickness = chiều cao.','DXF exported: origin (0,0) is the plot centre, units are metres, buildings carry thickness = height.')); };
   $('#btnAll').onclick = () => state.data && exportAll();
   $('#hourLbl').textContent = fmtHour(state.hour);
 }
