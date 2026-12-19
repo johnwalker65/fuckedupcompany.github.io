@@ -8,7 +8,7 @@ const state = {
   floors: 3, siteOn: true, siteW: 20, siteD: 30,
   style: 'thin', diagram: 'context',
   date: '2026-06-21', hour: 10,
-  data: null, wind: null, windKey: null, name: 'Khu đất',
+  data: null, dataId: 0, view: '2d', wind: null, windKey: null, name: 'Khu đất',
 };
 
 /* ---------- phong cách ---------- */
@@ -370,9 +370,16 @@ function busy(on, t) { $('#busy').classList.toggle('hidden', !on); if (t) $('#bu
 let renderToken = 0;
 async function render() {
   if (!state.data) return;
-  $('#empty').classList.add('hidden'); $('#canvas').classList.remove('hidden');
-  const D = DIAGRAMS[state.diagram];
-  $('#sunCtl').classList.toggle('hidden', !D.needsSun);
+  $('#empty').classList.add('hidden');
+  const D = DIAGRAMS[state.diagram], is3d = state.view === '3d';
+  $('#canvas').classList.toggle('hidden', is3d); $('#canvas3d').classList.toggle('hidden', !is3d); $('#hint3d').classList.toggle('hidden', !is3d);
+  $('#sunCtl').classList.toggle('hidden', !(D.needsSun || is3d));
+  if (is3d) {
+    if (!window.View3D) { busy(true, 'Đang nạp three.js…'); await new Promise(r => window.addEventListener('view3d-ready', r, { once: true })); busy(false); }
+    View3D.show($('#canvas3d'), ctx3d());
+    const sp = sunAt(state.date, state.hour); $('#hourLbl').textContent = fmtHour(state.hour); $('#sunInfo').textContent = `Độ cao ${sp.alt.toFixed(1)}° · phương vị ${sp.az.toFixed(0)}° (từ Bắc, theo kim đồng hồ)`;
+    return;
+  }
   if (D.needsWind && !state.wind) {
     const tok = ++renderToken; busy(true, 'Đang tải số liệu gió…');
     try { await loadWind(); } catch (e) { setStatus('Không tải được số liệu gió: ' + e.message, true); }
@@ -380,6 +387,15 @@ async function render() {
   }
   $('#canvas').innerHTML = buildSVG(state.diagram);
   if (D.needsSun) { const sp = sunAt(state.date, state.hour); $('#hourLbl').textContent = fmtHour(state.hour); $('#sunInfo').textContent = `Độ cao ${sp.alt.toFixed(1)}° · phương vị ${sp.az.toFixed(0)}° (từ Bắc, theo kim đồng hồ)`; }
+}
+
+function ctx3d() {
+  const S = STYLES[state.style], m = state.diagram;
+  const cl = h => mix(S.hLo, S.hHi, Math.min(1, Math.sqrt(h / 60)));
+  const bldColor = m === 'heights' ? b => cl(b.h) : m === 'landuse' || m === 'stack' ? b => (m === 'stack' ? mix(S.bg, S.cat[b.cat], .55) : S.cat[b.cat]) : () => (S.bld === S.bg ? mix(S.bg, S.ink, .08) : S.bld);
+  return { S, data: state.data, R: state.radius, mode: m, bldColor, mixLand: c => mix(S.bg, S.cat[c], .4), sun: sunAt(state.date, state.hour),
+    siteOn: state.siteOn, siteW: state.siteW, siteD: state.siteD,
+    key: [state.dataId, state.style, m, state.siteOn, state.siteW, state.siteD, state.radius].join('|') };
 }
 
 function buildLists() {
@@ -434,10 +450,10 @@ async function load(demo) {
   readInputs();
   setStatus(''); busy(true, demo ? 'Đang dựng khu đất mẫu…' : 'Đang tải dữ liệu OpenStreetMap…');
   try {
-    if (demo) { state.data = demoModel(state.radius, state.floors); state.name = 'Khu đất mẫu (giả lập)'; state.lat = 21.0285; state.lon = 105.8542; setLoc(state.lat, state.lon); state.wind = null; }
+    if (demo) { state.dataId++; state.data = demoModel(state.radius, state.floors); state.name = 'Khu đất mẫu (giả lập)'; state.lat = 21.0285; state.lon = 105.8542; setLoc(state.lat, state.lon); state.wind = null; }
     else {
       const osm = await fetchOSM(state.lat, state.lon, state.radius);
-      state.data = buildModel(osm, state.lat, state.lon, state.floors);
+      state.dataId++; state.data = buildModel(osm, state.lat, state.lon, state.floors);
       const n = state.data.buildings.length;
       setStatus(`Đã tải: ${n} công trình, ${state.data.roads.length} đoạn đường, ${state.data.trees.length} cây.` + (n === 0 ? ' Khu vực này gần như chưa có dữ liệu nhà trên OSM.' : ''));
       state.wind = null;
@@ -484,7 +500,10 @@ function init() {
   $('#hour').oninput = e => { state.hour = +e.target.value; render(); };
   document.querySelectorAll('[data-date]').forEach(b => b.onclick = () => { state.date = new Date().getFullYear() + '-' + b.dataset.date; $('#date').value = state.date; render(); });
   $('#btnSvg').onclick = () => state.data && download(fname(state.diagram) + '.svg', new Blob([buildSVG(state.diagram)], { type: 'image/svg+xml' }));
-  $('#btnPng').onclick = async () => { if (state.data) download(fname(state.diagram) + '.png', await toPng(buildSVG(state.diagram))); };
+  $('#btnPng').onclick = async () => { if (!state.data) return; if (state.view === '3d' && window.View3D) download(`3d-${state.style}.png`, await View3D.png()); else download(fname(state.diagram) + '.png', await toPng(buildSVG(state.diagram))); };
+  $('#btnGlb').onclick = async () => { if (!state.data) return; if (!window.View3D) return setStatus('three.js chưa nạp xong, thử lại.', true); busy(true, 'Đang xuất GLB…'); try { download(`khu-dat-${state.style}.glb`, await View3D.glb(ctx3d())); } catch (e) { setStatus('Lỗi xuất GLB: ' + e.message, true); } busy(false); };
+  const setView = v => { state.view = v; $('#v2d').classList.toggle('on', v === '2d'); $('#v3d').classList.toggle('on', v === '3d'); if (v === '2d' && window.View3D) View3D.hide(); render(); };
+  $('#v2d').onclick = () => setView('2d'); $('#v3d').onclick = () => setView('3d');
   $('#btnAll').onclick = () => state.data && exportAll();
   $('#hourLbl').textContent = fmtHour(state.hour);
 }

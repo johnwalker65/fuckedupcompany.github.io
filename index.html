@@ -77,6 +77,7 @@
         <button id="btnPng" class="primary">PNG</button>
         <button id="btnSvg">SVG</button>
         <button id="btnAll">Tất cả (PNG)</button>
+        <button id="btnGlb" title="Mô hình 3D cho Blender, 3ds Max, SketchUp (qua GLB)">GLB 3D</button>
       </div>
     </section>
 
@@ -87,15 +88,20 @@
   </aside>
 
   <main class="stage">
+    <div class="viewbar"><button id="v2d" class="on">2D</button><button id="v3d">3D</button></div>
     <div id="empty" class="empty">
       <h1>Hiểu khu đất<br>trước khi đặt nét vẽ đầu tiên</h1>
       <p>Chọn vị trí trên bản đồ rồi bấm <b>Tải dữ liệu khu đất</b>, hoặc thử ngay với <b>Khu đất mẫu</b>.</p>
     </div>
     <div id="canvas" class="canvas hidden"></div>
+    <div id="canvas3d" class="canvas hidden"></div>
+    <div id="hint3d" class="hint3d hidden">Kéo chuột để xoay · cuộn để zoom · chuột phải để di chuyển</div>
     <div id="busy" class="busy hidden"><div class="spin"></div><span id="busyTxt">Đang tải…</span></div>
   </main>
 </div>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/"}}</script>
 <script src="vendor/leaflet.js"></script>
 <script src="app.js"></script>
+<script type="module" src="view3d.js"></script>
 </body>
 </html>

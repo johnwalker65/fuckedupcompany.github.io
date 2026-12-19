@@ -48,3 +48,8 @@ footer{margin-top:10px;font-size:11px;color:#888;line-height:1.5}
   .panel{width:auto;border-right:0;overflow:visible}
   .stage{height:70vh}
 }
+
+.viewbar{position:absolute;top:24px;left:24px;z-index:5;display:flex;background:#fff;border:1px solid #ccc;border-radius:8px;overflow:hidden}
+.viewbar button{border:0;border-radius:0;background:#fff;padding:6px 16px;font-weight:600}
+.viewbar button.on{background:#1c1c1e;color:#fff}
+.hint3d{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:5px 12px;border-radius:14px;pointer-events:none}
