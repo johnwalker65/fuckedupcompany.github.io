@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Site Diagram – Phân tích khu đất</title>
+<title>Địa Thế – đọc thế đất trước khi vẽ</title>
 <meta name="description" content="Chọn vị trí trên bản đồ, nhận diagram phân tích khu đất: hình nền, giao thông, cây xanh, mặt nước, công năng, chiều cao, nắng bóng đổ, gió. Xuất PNG, SVG.">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="style.css">
@@ -11,12 +11,12 @@
 <body>
 <div class="app">
   <aside class="panel">
-    <header class="brand"><b>Site Diagram</b><span>phân tích khu đất cho kiến trúc sư</span></header>
+    <header class="brand"><b>Địa Thế</b><span>đọc thế đất trước khi vẽ</span></header>
 
     <section>
-      <h3>1. Vị trí</h3>
+      <h3>Vị trí</h3>
       <div class="row">
-        <input id="q" type="search" placeholder="Tìm địa chỉ, hoặc dán link Google Maps / toạ độ" autocomplete="off">
+        <input id="q" type="search" placeholder="Gõ địa chỉ, hoặc dán toạ độ / link Google Maps" autocomplete="off">
         <button id="btnSearch" class="sm">Tìm</button>
       </div>
       <div id="pick"></div>
@@ -37,19 +37,19 @@
         <label>Số tầng mặc định <input id="floors" type="number" min="1" max="60" value="3"></label>
       </div>
       <div class="row small">
-        <label class="chk"><input id="siteOn" type="checkbox" checked> Vẽ khu đất</label>
+        <label class="chk"><input id="siteOn" type="checkbox" checked> Đánh dấu lô đất</label>
         <label>Rộng (m) <input id="siteW" type="number" min="5" max="300" value="20"></label>
         <label>Sâu (m) <input id="siteD" type="number" min="5" max="300" value="30"></label>
       </div>
       <div class="row">
-        <button id="btnLoad" class="primary">Tải dữ liệu khu đất</button>
-        <button id="btnDemo">Khu đất mẫu</button>
+        <button id="btnLoad" class="primary">Lấy dữ liệu quanh đây</button>
+        <button id="btnDemo">Thử với khu giả lập</button>
       </div>
       <div id="status" class="status"></div>
     </section>
 
     <section>
-      <h3>2. Diagram</h3>
+      <h3>Loại bản vẽ</h3>
       <div id="diagrams" class="list"></div>
       <div id="sunCtl" class="ctl hidden">
         <label>Ngày <input id="date" type="date"></label>
@@ -67,17 +67,17 @@
     </section>
 
     <section>
-      <h3>3. Phong cách</h3>
+      <h3>Màu và nét</h3>
       <div id="styles" class="swatches"></div>
     </section>
 
     <section>
-      <h3>4. Xuất file</h3>
+      <h3>Lưu ra file</h3>
       <div class="row">
         <button id="btnPng" class="primary">PNG</button>
         <button id="btnSvg">SVG</button>
-        <button id="btnAll">Tất cả (PNG)</button>
-        <button id="btnGlb" title="Mô hình 3D cho Blender, 3ds Max, SketchUp (qua GLB)">GLB 3D</button>
+        <button id="btnAll">Cả bộ (PNG)</button>
+        <button id="btnGlb" title="Mô hình 3D cho Blender, 3ds Max, SketchUp (qua GLB)">Mô hình 3D</button>
       </div>
     </section>
 
@@ -90,8 +90,8 @@
   <main class="stage">
     <div class="viewbar"><button id="v2d" class="on">2D</button><button id="v3d">3D</button></div>
     <div id="empty" class="empty">
-      <h1>Hiểu khu đất<br>trước khi đặt nét vẽ đầu tiên</h1>
-      <p>Chọn vị trí trên bản đồ rồi bấm <b>Tải dữ liệu khu đất</b>, hoặc thử ngay với <b>Khu đất mẫu</b>.</p>
+      <h1>Địa thế</h1><p class="lead">Đất nằm ở đâu, nắng gió ra sao, hàng xóm cao thấp thế nào.</p>
+      <p>Chọn một điểm trên bản đồ rồi bấm <b>Lấy dữ liệu quanh đây</b>, hoặc bấm <b>Thử với khu giả lập</b> để xem trước.</p>
     </div>
     <div id="canvas" class="canvas hidden"></div>
     <div id="canvas3d" class="canvas hidden"></div>

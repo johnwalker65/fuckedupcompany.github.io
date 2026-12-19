@@ -1,5 +1,5 @@
 'use strict';
-/* Site Diagram – công cụ phân tích khu đất (thuần client, dữ liệu OpenStreetMap + Open-Meteo) */
+/* Địa Thế – đọc thế đất trước khi vẽ (thuần client, dữ liệu OpenStreetMap + Open-Meteo) */
 const $ = s => document.querySelector(s);
 
 /* ---------- trạng thái ---------- */
@@ -13,15 +13,15 @@ const state = {
 
 /* ---------- phong cách ---------- */
 const STYLES = {
-  thin:   { name:'Nét mảnh',   bg:'#ffffff', land:'#ffffff', ink:'#222', bld:'#ffffff', bldLine:'#222', road:'#ffffff', roadLine:'#999', green:'#e3efd9', greenDk:'#8fb77a', water:'#d6e8f5', site:'#e8483a', hLo:'#f1f1f1', hHi:'#333', shadow:'#000', roads:['#222','#555','#888','#aaa'], cat:['#f4c7a1','#e8483a','#4a8fd0','#777','#ddd'], muted:'#eee' },
-  dark:   { name:'Nền tối',    bg:'#14161a', land:'#14161a', ink:'#e8e8e8', bld:'#2b2f36', bldLine:'#4a505a', road:'#23272d', roadLine:'#3a3f47', green:'#1f3a2a', greenDk:'#3f8a5b', water:'#16314a', site:'#ffb020', hLo:'#2b2f36', hHi:'#f2f2f2', shadow:'#000', roads:['#ffb020','#e8e8e8','#9aa0a8','#5d636c'], cat:['#e6a15a','#ff5a4d','#4aa3ff','#9aa0a8','#555b64'], muted:'#22262c' },
-  blue:   { name:'Bản vẽ xanh',bg:'#154a8a', land:'#154a8a', ink:'#e8f1ff', bld:'#154a8a', bldLine:'#e8f1ff', road:'#154a8a', roadLine:'#7ea8dc', green:'#1c5a9c', greenDk:'#9fc2ee', water:'#0f3a70', site:'#ffd84a', hLo:'#1d5da6', hHi:'#ffffff', shadow:'#021a38', roads:['#ffffff','#cfe0f7','#9fc2ee','#7ea8dc'], cat:['#ffd84a','#ff8a6a','#9ff0ff','#cfe0f7','#5f8fc9'], muted:'#1a539a' },
-  pastel: { name:'Pastel',     bg:'#faf7f2', land:'#faf7f2', ink:'#4a4a4a', bld:'#f1d6c8', bldLine:'#d9b8a6', road:'#ffffff', roadLine:'#e2dccf', green:'#cfe7c4', greenDk:'#8dc07d', water:'#bfdff0', site:'#ee6a8a', hLo:'#fbe5d9', hHi:'#c9694a', shadow:'#5b4b6e', roads:['#f2a65a','#f6c88f','#e2dccf','#d5cdbd'], cat:['#f6c7a8','#f08a9a','#9cc6ee','#c2b6a3','#e8e1d4'], muted:'#efe9de' },
-  kraft:  { name:'Giấy kraft', bg:'#d9c3a0', land:'#d9c3a0', ink:'#3b2a17', bld:'#f3e8d3', bldLine:'#3b2a17', road:'#e9d9bb', roadLine:'#a98c60', green:'#b9bf87', greenDk:'#7c8a4a', water:'#9fb6b8', site:'#a8321f', hLo:'#eadcc0', hHi:'#4a331b', shadow:'#3b2a17', roads:['#3b2a17','#6b4f2c','#9b7b4b','#b49868'], cat:['#e2b67c','#a8321f','#4f7f8c','#8a7a62','#c9b48e'], muted:'#cdb48d' },
-  bw:     { name:'Đen trắng',  bg:'#ffffff', land:'#ffffff', ink:'#000', bld:'#000000', bldLine:'#000', road:'#ffffff', roadLine:'#fff', green:'#ffffff', greenDk:'#000', water:'#d9d9d9', site:'#ffffff', hLo:'#d9d9d9', hHi:'#000', shadow:'#000', roads:['#000','#444','#888','#bbb'], cat:['#555','#000','#999','#333','#ccc'], muted:'#e4e4e4', siteLine:'#000' },
-  neon:   { name:'Neon',       bg:'#0b0620', land:'#0b0620', ink:'#f4e9ff', bld:'#1a1040', bldLine:'#ff3df0', road:'#0b0620', roadLine:'#2a1a66', green:'#0f3a46', greenDk:'#19f0c4', water:'#10206a', site:'#ffee00', hLo:'#1a1040', hHi:'#ff3df0', shadow:'#000', roads:['#19f0c4','#ff3df0','#6b8cff','#3b3a8a'], cat:['#ffee00','#ff3df0','#19f0c4','#6b8cff','#3b3a8a'], muted:'#150c36' },
-  sepia:  { name:'Bản đồ cổ',  bg:'#f1e4c3', land:'#f1e4c3', ink:'#5a3b1c', bld:'#d9b98a', bldLine:'#5a3b1c', road:'#f8f0da', roadLine:'#b79561', green:'#cdd3a0', greenDk:'#8c9a5a', water:'#b8cfd0', site:'#9c2a1a', hLo:'#efdcb0', hHi:'#6b3d17', shadow:'#5a3b1c', roads:['#9c2a1a','#6b3d17','#a98450','#c4a574'], cat:['#d9b98a','#9c2a1a','#6a8c92','#8a7a5a','#cdb68a'], muted:'#e8d7ae' },
-  mint:   { name:'Kem bạc hà', bg:'#f4f8f1', land:'#f4f8f1', ink:'#26453a', bld:'#ffffff', bldLine:'#26453a', road:'#e4ede0', roadLine:'#c6d5c0', green:'#bfe3c8', greenDk:'#4fa874', water:'#a9d8e6', site:'#e8603a', hLo:'#e4f2e8', hHi:'#1f5c45', shadow:'#26453a', roads:['#26453a','#4a7a68','#88ad9c','#b4cbbf'], cat:['#f2cfa0','#e8603a','#6fb2d6','#a3b5ab','#dbe6d8'], muted:'#e6eee2' },
+  thin:   { name:'Bút chì',   bg:'#ffffff', land:'#ffffff', ink:'#222', bld:'#ffffff', bldLine:'#222', road:'#ffffff', roadLine:'#999', green:'#e3efd9', greenDk:'#8fb77a', water:'#d6e8f5', site:'#e8483a', hLo:'#f1f1f1', hHi:'#333', shadow:'#000', roads:['#222','#555','#888','#aaa'], cat:['#f4c7a1','#e8483a','#4a8fd0','#777','#ddd'], muted:'#eee' },
+  dark:   { name:'Đêm',    bg:'#14161a', land:'#14161a', ink:'#e8e8e8', bld:'#2b2f36', bldLine:'#4a505a', road:'#23272d', roadLine:'#3a3f47', green:'#1f3a2a', greenDk:'#3f8a5b', water:'#16314a', site:'#ffb020', hLo:'#2b2f36', hHi:'#f2f2f2', shadow:'#000', roads:['#ffb020','#e8e8e8','#9aa0a8','#5d636c'], cat:['#e6a15a','#ff5a4d','#4aa3ff','#9aa0a8','#555b64'], muted:'#22262c' },
+  blue:   { name:'Xanh cobalt',bg:'#154a8a', land:'#154a8a', ink:'#e8f1ff', bld:'#154a8a', bldLine:'#e8f1ff', road:'#154a8a', roadLine:'#7ea8dc', green:'#1c5a9c', greenDk:'#9fc2ee', water:'#0f3a70', site:'#ffd84a', hLo:'#1d5da6', hHi:'#ffffff', shadow:'#021a38', roads:['#ffffff','#cfe0f7','#9fc2ee','#7ea8dc'], cat:['#ffd84a','#ff8a6a','#9ff0ff','#cfe0f7','#5f8fc9'], muted:'#1a539a' },
+  pastel: { name:'Phấn màu',     bg:'#faf7f2', land:'#faf7f2', ink:'#4a4a4a', bld:'#f1d6c8', bldLine:'#d9b8a6', road:'#ffffff', roadLine:'#e2dccf', green:'#cfe7c4', greenDk:'#8dc07d', water:'#bfdff0', site:'#ee6a8a', hLo:'#fbe5d9', hHi:'#c9694a', shadow:'#5b4b6e', roads:['#f2a65a','#f6c88f','#e2dccf','#d5cdbd'], cat:['#f6c7a8','#f08a9a','#9cc6ee','#c2b6a3','#e8e1d4'], muted:'#efe9de' },
+  kraft:  { name:'Giấy nâu', bg:'#d9c3a0', land:'#d9c3a0', ink:'#3b2a17', bld:'#f3e8d3', bldLine:'#3b2a17', road:'#e9d9bb', roadLine:'#a98c60', green:'#b9bf87', greenDk:'#7c8a4a', water:'#9fb6b8', site:'#a8321f', hLo:'#eadcc0', hHi:'#4a331b', shadow:'#3b2a17', roads:['#3b2a17','#6b4f2c','#9b7b4b','#b49868'], cat:['#e2b67c','#a8321f','#4f7f8c','#8a7a62','#c9b48e'], muted:'#cdb48d' },
+  bw:     { name:'Mực in',  bg:'#ffffff', land:'#ffffff', ink:'#000', bld:'#000000', bldLine:'#000', road:'#ffffff', roadLine:'#fff', green:'#ffffff', greenDk:'#000', water:'#d9d9d9', site:'#ffffff', hLo:'#d9d9d9', hHi:'#000', shadow:'#000', roads:['#000','#444','#888','#bbb'], cat:['#555','#000','#999','#333','#ccc'], muted:'#e4e4e4', siteLine:'#000' },
+  neon:   { name:'Đèn màu',       bg:'#0b0620', land:'#0b0620', ink:'#f4e9ff', bld:'#1a1040', bldLine:'#ff3df0', road:'#0b0620', roadLine:'#2a1a66', green:'#0f3a46', greenDk:'#19f0c4', water:'#10206a', site:'#ffee00', hLo:'#1a1040', hHi:'#ff3df0', shadow:'#000', roads:['#19f0c4','#ff3df0','#6b8cff','#3b3a8a'], cat:['#ffee00','#ff3df0','#19f0c4','#6b8cff','#3b3a8a'], muted:'#150c36' },
+  sepia:  { name:'Địa đồ xưa',  bg:'#f1e4c3', land:'#f1e4c3', ink:'#5a3b1c', bld:'#d9b98a', bldLine:'#5a3b1c', road:'#f8f0da', roadLine:'#b79561', green:'#cdd3a0', greenDk:'#8c9a5a', water:'#b8cfd0', site:'#9c2a1a', hLo:'#efdcb0', hHi:'#6b3d17', shadow:'#5a3b1c', roads:['#9c2a1a','#6b3d17','#a98450','#c4a574'], cat:['#d9b98a','#9c2a1a','#6a8c92','#8a7a5a','#cdb68a'], muted:'#e8d7ae' },
+  mint:   { name:'Trà xanh', bg:'#f4f8f1', land:'#f4f8f1', ink:'#26453a', bld:'#ffffff', bldLine:'#26453a', road:'#e4ede0', roadLine:'#c6d5c0', green:'#bfe3c8', greenDk:'#4fa874', water:'#a9d8e6', site:'#e8603a', hLo:'#e4f2e8', hHi:'#1f5c45', shadow:'#26453a', roads:['#26453a','#4a7a68','#88ad9c','#b4cbbf'], cat:['#f2cfa0','#e8603a','#6fb2d6','#a3b5ab','#dbe6d8'], muted:'#e6eee2' },
 };
 const CAT_NAMES = ['Ở','Thương mại / văn phòng','Giáo dục / y tế / công cộng','Công nghiệp / kho','Khác'];
 
@@ -114,7 +114,7 @@ function roadClass(h) {
 const ROAD_W = [16, 12, 8, 2, 4];       // bề rộng mặt đường (m) theo cấp
 const ROAD_NAMES = ['Trục chính', 'Đường chính', 'Đường nội khu / khu vực', 'Đường bộ, hẻm nhỏ', 'Đường dịch vụ'];
 
-/* ---------- khu đất mẫu (sinh ngẫu nhiên có seed) ---------- */
+/* ---------- khu giả lập (sinh ngẫu nhiên có seed) ---------- */
 function demoModel(R, defFloors) {
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const m = { buildings: [], roads: [], water: [], waterways: [], greens: [], landuse: [], trees: [] };
@@ -269,30 +269,30 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 /* ---------- các diagram ---------- */
 const DIAGRAMS = {
-  context: { name: 'Vị trí và bối cảnh', draw(S, d, R, u) {
+  context: { name: 'Tổng quan khu vực', draw(S, d, R, u) {
     return { svg: layerWater(S, d, R) + layerGreen(S, d, R) + layerRoads(S, d, R) + layerBuildings(S, d, R, () => S.bld) + layerRings(S, R, u) + layerSite(S, R, u),
       legend: [[S.bld, 'Công trình'], [S.green, 'Cây xanh'], [S.water, 'Mặt nước'], [S.site, 'Khu đất']] }; } },
-  figure: { name: 'Hình và nền', draw(S, d, R, u) {
+  figure: { name: 'Đặc và rỗng', draw(S, d, R, u) {
     const fg = S.bg === '#ffffff' || S.bld === S.bg ? S.ink : S.bld;
     const fill = S.bldLine === S.bld ? S.bld : (S.bg === '#ffffff' || S.bld === S.bg ? S.ink : S.bldLine);
-    return { svg: layerBuildings(S, d, R, () => fill, { line: fill }) + layerSite(S, R, u), legend: [[fill, 'Hình (công trình)'], [S.bg, 'Nền (khoảng trống)'], [S.site, 'Khu đất']] }; } },
-  roads: { name: 'Phân cấp giao thông', draw(S, d, R, u) {
+    return { svg: layerBuildings(S, d, R, () => fill, { line: fill }) + layerSite(S, R, u), legend: [[fill, 'Đặc (công trình)'], [S.bg, 'Rỗng (khoảng trống)'], [S.site, 'Khu đất']] }; } },
+  roads: { name: 'Mạng lưới đường', draw(S, d, R, u) {
     return { svg: layerBuildings(S, d, R, () => S.muted, { line: S.muted, stroke: .1 }) + layerRoads(S, d, R, true) + layerSite(S, R, u),
       legend: [[S.roads[0], 'Trục chính', 'line'], [S.roads[1], 'Đường chính', 'line'], [S.roads[2], 'Đường khu vực', 'line'], [S.roads[3], 'Đường bộ / hẻm', 'line'], [S.site, 'Khu đất']] }; } },
-  green: { name: 'Cây xanh và bóng mát', draw(S, d, R, u) {
+  green: { name: 'Mảng xanh', draw(S, d, R, u) {
     return { svg: layerBuildings(S, d, R, () => S.muted, { line: S.muted, stroke: .1 }) + layerRoads(S, d, R) + layerGreen(S, d, R, true) + layerSite(S, R, u),
       legend: [[S.green, 'Thảm cỏ, công viên'], [S.greenDk, 'Cây (tán ước tính)', 'dot'], [S.site, 'Khu đất']] }; } },
-  water: { name: 'Mặt nước', draw(S, d, R, u) {
+  water: { name: 'Sông hồ, kênh rạch', draw(S, d, R, u) {
     return { svg: layerBuildings(S, d, R, () => S.muted, { line: S.muted, stroke: .1 }) + layerRoads(S, d, R) + layerWater(S, d, R) + layerSite(S, R, u),
       legend: [[S.water, 'Sông, hồ, kênh'], [S.site, 'Khu đất']] }; } },
-  landuse: { name: 'Công năng xung quanh', draw(S, d, R, u) {
+  landuse: { name: 'Chức năng lân cận', draw(S, d, R, u) {
     return { svg: layerLanduse(S, d, R, .3) + layerRoads(S, d, R) + layerBuildings(S, d, R, b => S.cat[b.cat]) + layerSite(S, R, u),
       legend: CAT_NAMES.map((n, i) => [S.cat[i], n]).concat([[S.site, 'Khu đất']]) }; } },
-  heights: { name: 'Chiều cao công trình', draw(S, d, R, u) {
+  heights: { name: 'Tầng cao lân cận', draw(S, d, R, u) {
     const cl = h => mix(S.hLo, S.hHi, Math.min(1, Math.sqrt(h / 60)));
     return { svg: layerRoads(S, d, R) + layerBuildings(S, d, R, b => cl(b.h)) + layerSite(S, R, u),
       legend: [[cl(3), '≤ 3 m'], [cl(10), '10 m'], [cl(25), '25 m'], [cl(60), '≥ 60 m'], [S.site, 'Khu đất']], extra: ' · chiều cao thiếu số liệu = ' + state.floors + ' tầng' }; } },
-  sun: { name: 'Nắng và bóng đổ', needsSun: true, draw(S, d, R, u) {
+  sun: { name: 'Nắng và bóng', needsSun: true, draw(S, d, R, u) {
     const sp = sunAt(state.date, state.hour);
     let sh = '';
     if (sp.alt > 2) {
@@ -317,7 +317,7 @@ const DIAGRAMS = {
     return { svg: layerWater(S, d, R) + layerGreen(S, d, R, false) + layerRoads(S, d, R) + sh + layerBuildings(S, d, R, () => S.bld) + ring + arc + dots + cur + layerSite(S, R, u),
       legend: [[S.shadow, 'Bóng đổ', 'sq'], [S.site, 'Quỹ đạo mặt trời', 'line'], ['#ffc400', 'Mặt trời hiện tại', 'dot']],
       extra: ` · ${state.date} ${fmtHour(state.hour)} (giờ mặt trời) · cao ${sp.alt.toFixed(0)}° · phương vị ${sp.az.toFixed(0)}°` }; } },
-  wind: { name: 'Gió và khí hậu', needsWind: true, draw(S, d, R, u) {
+  wind: { name: 'Hoa gió', needsWind: true, draw(S, d, R, u) {
     let rose = '', extra = '';
     const W = state.wind;
     if (W) {
@@ -346,7 +346,7 @@ const DIAGRAMS = {
     }
     return { svg: layerRoads(S, d, R) + layerBuildings(S, d, R, () => S.bld) + `<text y="0" font-size="${r1(4 * u)}" text-anchor="middle" fill="${S.ink}">Chưa có số liệu gió (cần kết nối Internet)</text>`, legend: [] };
   } },
-  stack: { name: 'Bóc lớp tổng hợp', draw(S, d, R, u) {
+  stack: { name: 'Chồng lớp', draw(S, d, R, u) {
     return { svg: layerLanduse(S, d, R, .22) + layerWater(S, d, R) + layerGreen(S, d, R) + layerRoads(S, d, R, true) + layerBuildings(S, d, R, b => mix(S.bg, S.cat[b.cat], .55), { stroke: .3 }) + layerRings(S, R, u) + layerSite(S, R, u),
       legend: [[S.roads[0], 'Giao thông', 'line'], [S.green, 'Cây xanh'], [S.water, 'Nước'], [S.cat[0], 'Công trình'], [S.site, 'Khu đất']] }; } },
 };
@@ -448,9 +448,9 @@ function readInputs() {
 
 async function load(demo) {
   readInputs();
-  setStatus(''); busy(true, demo ? 'Đang dựng khu đất mẫu…' : 'Đang tải dữ liệu OpenStreetMap…');
+  setStatus(''); busy(true, demo ? 'Đang dựng khu giả lập…' : 'Đang tải dữ liệu OpenStreetMap…');
   try {
-    if (demo) { state.dataId++; state.data = demoModel(state.radius, state.floors); state.name = 'Khu đất mẫu (giả lập)'; state.lat = 21.0285; state.lon = 105.8542; setLoc(state.lat, state.lon); state.wind = null; }
+    if (demo) { state.dataId++; state.data = demoModel(state.radius, state.floors); state.name = 'Khu giả lập (dữ liệu mẫu)'; state.lat = 21.0285; state.lon = 105.8542; setLoc(state.lat, state.lon); state.wind = null; }
     else {
       const osm = await fetchOSM(state.lat, state.lon, state.radius);
       state.dataId++; state.data = buildModel(osm, state.lat, state.lon, state.floors);
@@ -474,7 +474,7 @@ function toPng(svgText, w = 3200) {
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
   });
 }
-const fname = k => `diagram-${k}-${state.style}`;
+const fname = k => `diathe-${k}-${state.style}`;
 async function exportAll() {
   busy(true, 'Đang xuất…');
   const keep = state.diagram;
@@ -500,8 +500,8 @@ function init() {
   $('#hour').oninput = e => { state.hour = +e.target.value; render(); };
   document.querySelectorAll('[data-date]').forEach(b => b.onclick = () => { state.date = new Date().getFullYear() + '-' + b.dataset.date; $('#date').value = state.date; render(); });
   $('#btnSvg').onclick = () => state.data && download(fname(state.diagram) + '.svg', new Blob([buildSVG(state.diagram)], { type: 'image/svg+xml' }));
-  $('#btnPng').onclick = async () => { if (!state.data) return; if (state.view === '3d' && window.View3D) download(`3d-${state.style}.png`, await View3D.png()); else download(fname(state.diagram) + '.png', await toPng(buildSVG(state.diagram))); };
-  $('#btnGlb').onclick = async () => { if (!state.data) return; if (!window.View3D) return setStatus('three.js chưa nạp xong, thử lại.', true); busy(true, 'Đang xuất GLB…'); try { download(`khu-dat-${state.style}.glb`, await View3D.glb(ctx3d())); } catch (e) { setStatus('Lỗi xuất GLB: ' + e.message, true); } busy(false); };
+  $('#btnPng').onclick = async () => { if (!state.data) return; if (state.view === '3d' && window.View3D) download(`diathe-3d-${state.style}.png`, await View3D.png()); else download(fname(state.diagram) + '.png', await toPng(buildSVG(state.diagram))); };
+  $('#btnGlb').onclick = async () => { if (!state.data) return; if (!window.View3D) return setStatus('three.js chưa nạp xong, thử lại.', true); busy(true, 'Đang xuất GLB…'); try { download(`diathe-3d-${state.style}.glb`, await View3D.glb(ctx3d())); } catch (e) { setStatus('Lỗi xuất GLB: ' + e.message, true); } busy(false); };
   const setView = v => { state.view = v; $('#v2d').classList.toggle('on', v === '2d'); $('#v3d').classList.toggle('on', v === '3d'); if (v === '2d' && window.View3D) View3D.hide(); render(); };
   $('#v2d').onclick = () => setView('2d'); $('#v3d').onclick = () => setView('3d');
   $('#btnAll').onclick = () => state.data && exportAll();
