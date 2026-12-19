@@ -1,0 +1,59 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:#2b2a26;background:#e9e2d0}
+.app{display:flex;flex-direction:row-reverse;height:100vh}
+.panel{width:360px;flex:none;overflow:auto;background:#faf6ea;border-left:1px solid #cfc6ad;padding:0 18px 24px}
+.brand{padding:18px 0 8px;display:flex;flex-direction:column}
+.brand b{font:700 26px Georgia,'Times New Roman',serif;color:#2f5d50;letter-spacing:.5px}
+.brand span{color:#777;font-size:12px}
+section{padding:12px 0;border-top:1px dashed #cfc6ad}
+h3{margin:0 0 8px;font:italic 600 15px Georgia,serif;color:#7a5a2b}
+.row{display:flex;gap:8px;margin:6px 0;align-items:flex-end}
+.row.small label{flex:1;font-size:12px;color:#555;display:flex;flex-direction:column;gap:2px}
+.row.small label.chk{flex-direction:row;align-items:center;gap:6px;padding-bottom:6px}
+input,select,button{font:inherit}
+input[type=search],input[type=number],input[type=date],select{width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;background:#fff}
+input[type=search]{flex:1}
+input[type=range]{width:100%}
+button{padding:8px 12px;border:1px solid #ccc;background:#fafafa;border-radius:6px;cursor:pointer}
+button:hover{background:#f0f0f0}
+button.sm{padding:6px 10px;font-size:12px}
+button.primary{background:#2f5d50;color:#fff;border-color:#2f5d50}
+button.primary:hover{background:#244a40}
+#pick{height:200px;border-radius:8px;overflow:hidden;border:1px solid #ddd;margin:6px 0}
+.status{font-size:12px;color:#555;min-height:18px}
+.status.err{color:#b3261e}
+.list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.list button{text-align:left;font-size:13px;padding:7px 9px}
+.list button.on{background:#2f5d50;color:#fff;border-color:#2f5d50}
+.ctl{margin-top:10px;padding:10px;background:#f1ead6;border-radius:8px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.muted{color:#777;font-size:12px}
+.swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sw{border:2px solid transparent;border-radius:8px;padding:0;overflow:hidden;background:none;text-align:center;font-size:11px}
+.sw i{display:flex;height:30px}
+.sw i s{flex:1}
+.sw span{display:block;padding:3px 2px}
+.sw.on{border-color:#2f5d50}
+footer{margin-top:10px;font-size:11px;color:#888;line-height:1.5}
+.stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:16px;min-width:0}
+.canvas{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.canvas svg{max-width:100%;max-height:100%;box-shadow:0 6px 30px rgba(0,0,0,.15);background:#fff}
+.empty{max-width:480px;text-align:center;color:#444}
+.empty h1{font:700 64px Georgia,serif;color:#2f5d50;margin:0 0 6px}
+.empty .lead{font:italic 20px Georgia,serif;color:#7a5a2b}
+.hidden{display:none!important}
+.busy{position:absolute;inset:0;background:rgba(243,242,238,.8);display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;font-size:14px}
+.spin{width:28px;height:28px;border:3px solid #ccc;border-top-color:#2f5d50;border-radius:50%;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+@media(max-width:800px){
+  .app{flex-direction:column-reverse;height:auto}
+  .panel{width:auto;border-right:0;overflow:visible}
+  .stage{height:70vh}
+}
+
+.viewbar{position:absolute;top:24px;right:24px;z-index:5;display:flex;background:#fff;border:1px solid #ccc;border-radius:8px;overflow:hidden}
+.viewbar button{border:0;border-radius:0;background:#fff;padding:6px 16px;font-weight:600}
+.viewbar button.on{background:#2f5d50;color:#fff}
+.hint3d{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:5px 12px;border-radius:14px;pointer-events:none}
+.row.wrap{flex-wrap:wrap}
+.brand{position:relative}.lang{position:absolute;top:18px;right:0;display:flex;border:1px solid #cfc6ad;border-radius:6px;overflow:hidden}.lang button{border:0;border-radius:0;padding:3px 9px;font-size:12px;background:#fff}.lang button.on{background:#2f5d50;color:#fff}
+#pick.big{height:420px}

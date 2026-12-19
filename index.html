@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Địa Thế – đọc thế đất trước khi vẽ</title>
+<meta name="description" content="Chọn vị trí trên bản đồ, nhận diagram phân tích khu đất: hình nền, giao thông, cây xanh, mặt nước, công năng, chiều cao, nắng bóng đổ, gió. Xuất PNG, SVG.">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <header class="brand"><div class="lang"><button data-l="vi">VI</button><button data-l="en">EN</button></div><b>Địa Thế</b><span>đọc thế đất trước khi vẽ</span></header>
+
+    <section>
+      <h3>Vị trí</h3>
+      <div class="row">
+        <input id="q" type="search" placeholder="Gõ địa chỉ, hoặc dán toạ độ / link Google Maps" autocomplete="off">
+        <button id="btnSearch" class="sm">Tìm</button>
+      </div>
+      <div id="pick"></div>
+      <div class="row wrap">
+        <button id="btnDraw" class="sm">Vẽ ranh lô đất</button>
+        <button id="btnDrawDone" class="sm primary hidden">Hoàn tất</button>
+        <button id="btnDrawUndo" class="sm hidden">Hoàn tác</button>
+        <button id="btnDrawClear" class="sm hidden">Xoá ranh</button>
+        <button id="btnMapBig" class="sm">Phóng to / thu nhỏ bản đồ</button>
+      </div>
+      <div id="plotInfo" class="muted"></div>
+      <div class="row small">
+        <label>Vĩ độ <input id="lat" type="number" step="0.00001"></label>
+        <label>Kinh độ <input id="lon" type="number" step="0.00001"></label>
+      </div>
+      <div class="row small">
+        <label>Bán kính
+          <select id="radius">
+            <option value="150">150 m</option>
+            <option value="250">250 m</option>
+            <option value="400" selected>400 m</option>
+            <option value="600">600 m</option>
+            <option value="800">800 m</option>
+          </select>
+        </label>
+        <label>Số tầng mặc định <input id="floors" type="number" min="1" max="60" value="3"></label>
+      </div>
+      <div class="row small">
+        <label class="chk"><input id="siteOn" type="checkbox" checked> Đánh dấu lô đất</label>
+        <label>Rộng (m) <input id="siteW" type="number" min="5" max="300" value="20"></label>
+        <label>Sâu (m) <input id="siteD" type="number" min="5" max="300" value="30"></label>
+      </div>
+      <div class="row">
+        <button id="btnLoad" class="primary">Lấy dữ liệu quanh đây</button>
+        <button id="btnDemo">Thử với khu giả lập</button>
+      </div>
+      <div id="status" class="status"></div>
+    </section>
+
+    <section>
+      <h3>Loại bản vẽ</h3>
+      <div id="diagrams" class="list"></div>
+      <div id="terrCtl" class="ctl hidden">
+        <label>Phóng đại độ cao (3D): <b id="exagLbl">2×</b>
+          <input id="exag" type="range" min="1" max="6" step="0.5" value="2">
+        </label>
+      </div>
+      <div id="sunCtl" class="ctl hidden">
+        <div id="periodWrap" class="hidden">
+          <label>Khoảng thời gian
+            <select id="period">
+              <option value="day">Một ngày (ngày đã chọn)</option>
+              <option value="year">Trung bình cả năm</option>
+              <option value="w">Tháng 12–2</option>
+              <option value="sp">Tháng 3–5</option>
+              <option value="su">Tháng 6–8</option>
+              <option value="au">Tháng 9–11</option>
+            </select>
+          </label>
+        </div>
+        <label class="chk"><input id="treeShade" type="checkbox" checked> Cây che nắng</label>
+        <label>Ngày <input id="date" type="date"></label>
+        <div class="row small">
+          <button class="sm" data-date="03-20">Xuân phân</button>
+          <button class="sm" data-date="06-21">Hạ chí</button>
+          <button class="sm" data-date="09-22">Thu phân</button>
+          <button class="sm" data-date="12-21">Đông chí</button>
+        </div>
+        <label>Giờ mặt trời: <b id="hourLbl"></b>
+          <input id="hour" type="range" min="5" max="19" step="0.25" value="10">
+        </label>
+        <div id="sunInfo" class="muted"></div>
+      </div>
+    </section>
+
+    <section>
+      <h3>Màu và nét</h3>
+      <div id="styles" class="swatches"></div>
+    </section>
+
+    <section>
+      <h3>Lưu ra file</h3>
+      <div class="row wrap">
+        <button id="btnPng" class="primary">PNG</button>
+        <button id="btnSvg">SVG</button>
+        <button id="btnAll">Cả bộ (PNG)</button>
+        <button id="btnDxf" title="Bản vẽ CAD chia layer cho AutoCAD">DXF (AutoCAD)</button>
+        <button id="btnGlb" title="Mô hình 3D cho Blender, 3ds Max, SketchUp (qua GLB)">Mô hình 3D</button>
+      </div>
+    </section>
+
+    <footer>
+      Dữ liệu bản đồ © OpenStreetMap contributors (ODbL). Khí hậu: Open-Meteo (ERA5).
+      Chiều cao nhà thiếu số liệu được ước tính theo số tầng mặc định. Chỉ dùng cho giai đoạn ý tưởng, không dùng để xin phép xây dựng.
+    </footer>
+  </aside>
+
+  <main class="stage">
+    <div class="viewbar"><button id="v2d" class="on">2D</button><button id="v3d">3D</button></div>
+    <div id="empty" class="empty">
+      <h1>Địa thế</h1><p class="lead">Đất nằm ở đâu, nắng gió ra sao, hàng xóm cao thấp thế nào.</p>
+      <p>Chọn một điểm trên bản đồ rồi bấm <b>Lấy dữ liệu quanh đây</b>, hoặc bấm <b>Thử với khu giả lập</b> để xem trước.</p>
+    </div>
+    <div id="canvas" class="canvas hidden"></div>
+    <div id="canvas3d" class="canvas hidden"></div>
+    <div id="hint3d" class="hint3d hidden">Kéo chuột để xoay · cuộn để zoom · chuột phải để di chuyển</div>
+    <div id="busy" class="busy hidden"><div class="spin"></div><span id="busyTxt">Đang tải…</span></div>
+  </main>
+</div>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/"}}</script>
+<script src="vendor/leaflet.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script type="module" src="view3d.js"></script>
+</body>
+</html>
