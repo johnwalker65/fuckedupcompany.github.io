@@ -2,9 +2,12 @@
 /* Địa Thế – đọc thế đất trước khi vẽ (thuần client, dữ liệu OpenStreetMap + Open-Meteo) */
 const $ = s => document.querySelector(s);
 
+/* Vị trí mặc định: chợ Bến Thành, TP.HCM */
+const DEFAULT_LOC = [10.77253, 106.69800];
+
 /* ---------- trạng thái ---------- */
 const state = {
-  lat: 21.0285, lon: 105.8542, radius: 400,
+  lat: DEFAULT_LOC[0], lon: DEFAULT_LOC[1], radius: 400,
   floors: 3, siteOn: true, siteW: 20, siteD: 30,
   style: 'thin', diagram: 'context',
   date: '2026-06-21', hour: 10,
@@ -733,7 +736,7 @@ async function load(demo) {
   readInputs(); state.demo = !!demo;
   setStatus(''); busy(true, demo ? tr('Đang dựng khu giả lập…','Building sample area…') : tr('Đang tải dữ liệu OpenStreetMap…','Loading OpenStreetMap data…'));
   try {
-    if (demo) { state.plotPoly = null; state.dataId++; state.data = demoModel(state.radius, state.floors); state.name = '@demo'; state.lat = 21.0285; state.lon = 105.8542; setLoc(state.lat, state.lon); state.wind = null; }
+    if (demo) { state.plotPoly = null; state.dataId++; state.data = demoModel(state.radius, state.floors); state.name = '@demo'; state.lat = DEFAULT_LOC[0]; state.lon = DEFAULT_LOC[1]; setLoc(state.lat, state.lon); state.wind = null; }
     else {
       const osm = await fetchOSM(state.lat, state.lon, state.radius);
       state.dataId++; state.data = buildModel(osm, state.lat, state.lon, state.floors);
