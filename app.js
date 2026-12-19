@@ -8,7 +8,7 @@ const state = {
   floors: 3, siteOn: true, siteW: 20, siteD: 30,
   style: 'thin', diagram: 'context',
   date: '2026-06-21', hour: 10,
-  data: null, dataId: 0, view: '2d', wind: null, windKey: null, name: 'Khu đất',
+  data: null, dataId: 0, view: '2d', wind: null, windKey: null, name: '@site',
 };
 
 /* ---------- phong cách ---------- */
@@ -23,7 +23,10 @@ const STYLES = {
   sepia:  { name:'Địa đồ xưa',  bg:'#f1e4c3', land:'#f1e4c3', ink:'#5a3b1c', bld:'#d9b98a', bldLine:'#5a3b1c', road:'#f8f0da', roadLine:'#b79561', green:'#cdd3a0', greenDk:'#8c9a5a', water:'#b8cfd0', site:'#9c2a1a', hLo:'#efdcb0', hHi:'#6b3d17', shadow:'#5a3b1c', roads:['#9c2a1a','#6b3d17','#a98450','#c4a574'], cat:['#d9b98a','#9c2a1a','#6a8c92','#8a7a5a','#cdb68a'], muted:'#e8d7ae' },
   mint:   { name:'Trà xanh', bg:'#f4f8f1', land:'#f4f8f1', ink:'#26453a', bld:'#ffffff', bldLine:'#26453a', road:'#e4ede0', roadLine:'#c6d5c0', green:'#bfe3c8', greenDk:'#4fa874', water:'#a9d8e6', site:'#e8603a', hLo:'#e4f2e8', hHi:'#1f5c45', shadow:'#26453a', roads:['#26453a','#4a7a68','#88ad9c','#b4cbbf'], cat:['#f2cfa0','#e8603a','#6fb2d6','#a3b5ab','#dbe6d8'], muted:'#e6eee2' },
 };
-const CAT_NAMES = ['Ở','Thương mại / văn phòng','Giáo dục / y tế / công cộng','Công nghiệp / kho','Khác'];
+const STYLE_EN = {"thin": "Pencil", "dark": "Night", "blue": "Cobalt", "pastel": "Chalk", "kraft": "Brown paper", "bw": "Ink", "neon": "Neon", "sepia": "Old map", "mint": "Green tea"};
+const styleName = k => tr(STYLES[k].name, STYLE_EN[k]);
+const catNames = () => [tr('Ở','Residential'), tr('Thương mại / văn phòng','Commercial / office'), tr('Giáo dục / y tế / công cộng','Education / health / public'), tr('Công nghiệp / kho','Industrial / storage'), tr('Khác','Other')];
+const pname = () => state.name === '@site' ? tr('Khu đất','Plot') : state.name === '@demo' ? tr('Khu giả lập (dữ liệu mẫu)','Sample area (synthetic data)') : state.name;
 
 /* ---------- toạ độ ---------- */
 function makeProj(lat0, lon0) {
@@ -54,7 +57,7 @@ async function fetchOSM(lat, lon, R) {
       return await r.json();
     } catch (e) { lastErr = e; }
   }
-  throw lastErr || new Error('Không kết nối được Overpass');
+  throw lastErr || new Error(tr('Không kết nối được Overpass','Cannot reach Overpass'));
 }
 
 function parseHeight(t, dflt) {
@@ -236,7 +239,7 @@ function layerSite(S, R, u) {
 }
 function layerRings(S, R, u) {
   let o = `<g fill="none" stroke="${S.ink}" stroke-width="${r1(R / 900)}" stroke-dasharray="${r1(R / 90)} ${r1(R / 90)}" opacity=".55" font-size="${r1(u * 2.6)}" fill="${S.ink}" font-family="inherit">`;
-  for (const [m, lbl] of [[400, '5 phút đi bộ'], [800, '10 phút đi bộ']]) if (m <= R * 1.05) o += `<circle r="${m}"/><text x="${r1(u)}" y="${-m - r1(u * .6)}" stroke="none" fill="${S.ink}">${lbl}</text>`;
+  for (const [m, lbl] of [[400, tr('5 phút đi bộ','5 min walk')], [800, tr('10 phút đi bộ','10 min walk')]]) if (m <= R * 1.05) o += `<circle r="${m}"/><text x="${r1(u)}" y="${-m - r1(u * .6)}" stroke="none" fill="${S.ink}">${lbl}</text>`;
   return o + '</g>';
 }
 
@@ -244,12 +247,12 @@ function layerRings(S, R, u) {
 function frame(S, R, u, title, legend, extra = '') {
   const top = -R - 16 * u, W = 2 * R, bottomY = R + 4 * u;
   let o = `<text x="${-R}" y="${r1(top + 7 * u)}" font-size="${r1(5 * u)}" font-weight="700" fill="${S.ink}">${title}</text>`;
-  o += `<text x="${-R}" y="${r1(top + 12 * u)}" font-size="${r1(2.8 * u)}" fill="${S.ink}" opacity=".7">${esc(state.name)} · bán kính ${state.radius} m · ${state.lat.toFixed(5)}, ${state.lon.toFixed(5)}${extra}</text>`;
+  o += `<text x="${-R}" y="${r1(top + 12 * u)}" font-size="${r1(2.8 * u)}" fill="${S.ink}" opacity=".7">${esc(pname())} · ${tr('bán kính','radius')} ${state.radius} m · ${state.lat.toFixed(5)}, ${state.lon.toFixed(5)}${extra}</text>`;
   // khung bản đồ
   o += `<rect x="${-R}" y="${-R}" width="${W}" height="${W}" fill="none" stroke="${S.ink}" stroke-width="${r1(u * .25)}"/>`;
   // bắc
   const nx = R - 6 * u, ny = -R + 12 * u;
-  o += `<g transform="translate(${r1(nx)} ${r1(ny)})"><circle r="${r1(4.2 * u)}" fill="${S.bg}" fill-opacity=".85" stroke="${S.ink}" stroke-width="${r1(u * .2)}"/><path d="M0 ${r1(-3.5 * u)}L${r1(1.5 * u)} ${r1(1.8 * u)}L0 ${r1(.8 * u)}L${r1(-1.5 * u)} ${r1(1.8 * u)}Z" fill="${S.ink}"/><text y="${r1(-4.9 * u)}" font-size="${r1(2.8 * u)}" text-anchor="middle" font-weight="700" fill="${S.ink}">B</text></g>`;
+  o += `<g transform="translate(${r1(nx)} ${r1(ny)})"><circle r="${r1(4.2 * u)}" fill="${S.bg}" fill-opacity=".85" stroke="${S.ink}" stroke-width="${r1(u * .2)}"/><path d="M0 ${r1(-3.5 * u)}L${r1(1.5 * u)} ${r1(1.8 * u)}L0 ${r1(.8 * u)}L${r1(-1.5 * u)} ${r1(1.8 * u)}Z" fill="${S.ink}"/><text y="${r1(-4.9 * u)}" font-size="${r1(2.8 * u)}" text-anchor="middle" font-weight="700" fill="${S.ink}">${tr('B', 'N')}</text></g>`;
   // thước
   const nice = [10, 20, 50, 100, 200, 500].find(v => v >= R / 4) || 500;
   const sy = R - 3 * u, sx = -R + 4 * u;
@@ -269,30 +272,30 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 /* ---------- các diagram ---------- */
 const DIAGRAMS = {
-  context: { name: 'Tổng quan khu vực', draw(S, d, R, u) {
+  context: { name: 'Tổng quan khu vực', en: 'Area overview', draw(S, d, R, u) {
     return { svg: layerWater(S, d, R) + layerGreen(S, d, R) + layerRoads(S, d, R) + layerBuildings(S, d, R, () => S.bld) + layerRings(S, R, u) + layerSite(S, R, u),
-      legend: [[S.bld, 'Công trình'], [S.green, 'Cây xanh'], [S.water, 'Mặt nước'], [S.site, 'Khu đất']] }; } },
-  figure: { name: 'Đặc và rỗng', draw(S, d, R, u) {
+      legend: [[S.bld, tr('Công trình','Buildings')], [S.green, tr('Cây xanh','Greenery')], [S.water, tr('Mặt nước','Water')], [S.site, tr('Khu đất','Plot')]] }; } },
+  figure: { name: 'Đặc và rỗng', en: 'Solid and void', draw(S, d, R, u) {
     const fg = S.bg === '#ffffff' || S.bld === S.bg ? S.ink : S.bld;
     const fill = S.bldLine === S.bld ? S.bld : (S.bg === '#ffffff' || S.bld === S.bg ? S.ink : S.bldLine);
-    return { svg: layerBuildings(S, d, R, () => fill, { line: fill }) + layerSite(S, R, u), legend: [[fill, 'Đặc (công trình)'], [S.bg, 'Rỗng (khoảng trống)'], [S.site, 'Khu đất']] }; } },
-  roads: { name: 'Mạng lưới đường', draw(S, d, R, u) {
+    return { svg: layerBuildings(S, d, R, () => fill, { line: fill }) + layerSite(S, R, u), legend: [[fill, tr('Đặc (công trình)','Solid (buildings)')], [S.bg, tr('Rỗng (khoảng trống)','Void (open space)')], [S.site, tr('Khu đất','Plot')]] }; } },
+  roads: { name: 'Mạng lưới đường', en: 'Street network', draw(S, d, R, u) {
     return { svg: layerBuildings(S, d, R, () => S.muted, { line: S.muted, stroke: .1 }) + layerRoads(S, d, R, true) + layerSite(S, R, u),
-      legend: [[S.roads[0], 'Trục chính', 'line'], [S.roads[1], 'Đường chính', 'line'], [S.roads[2], 'Đường khu vực', 'line'], [S.roads[3], 'Đường bộ / hẻm', 'line'], [S.site, 'Khu đất']] }; } },
-  green: { name: 'Mảng xanh', draw(S, d, R, u) {
+      legend: [[S.roads[0], tr('Trục chính','Arterial'), 'line'], [S.roads[1], tr('Đường chính','Main street'), 'line'], [S.roads[2], tr('Đường khu vực','Local street'), 'line'], [S.roads[3], tr('Đường bộ / hẻm','Footpath / alley'), 'line'], [S.site, tr('Khu đất','Plot')]] }; } },
+  green: { name: 'Mảng xanh', en: 'Green space', draw(S, d, R, u) {
     return { svg: layerBuildings(S, d, R, () => S.muted, { line: S.muted, stroke: .1 }) + layerRoads(S, d, R) + layerGreen(S, d, R, true) + layerSite(S, R, u),
-      legend: [[S.green, 'Thảm cỏ, công viên'], [S.greenDk, 'Cây (tán ước tính)', 'dot'], [S.site, 'Khu đất']] }; } },
-  water: { name: 'Sông hồ, kênh rạch', draw(S, d, R, u) {
+      legend: [[S.green, tr('Thảm cỏ, công viên','Lawn, parks')], [S.greenDk, tr('Cây (tán ước tính)','Trees (est. canopy)'), 'dot'], [S.site, tr('Khu đất','Plot')]] }; } },
+  water: { name: 'Sông hồ, kênh rạch', en: 'Water bodies', draw(S, d, R, u) {
     return { svg: layerBuildings(S, d, R, () => S.muted, { line: S.muted, stroke: .1 }) + layerRoads(S, d, R) + layerWater(S, d, R) + layerSite(S, R, u),
-      legend: [[S.water, 'Sông, hồ, kênh'], [S.site, 'Khu đất']] }; } },
-  landuse: { name: 'Chức năng lân cận', draw(S, d, R, u) {
+      legend: [[S.water, tr('Sông, hồ, kênh','River, lake, canal')], [S.site, tr('Khu đất','Plot')]] }; } },
+  landuse: { name: 'Chức năng lân cận', en: 'Surrounding uses', draw(S, d, R, u) {
     return { svg: layerLanduse(S, d, R, .3) + layerRoads(S, d, R) + layerBuildings(S, d, R, b => S.cat[b.cat]) + layerSite(S, R, u),
-      legend: CAT_NAMES.map((n, i) => [S.cat[i], n]).concat([[S.site, 'Khu đất']]) }; } },
-  heights: { name: 'Tầng cao lân cận', draw(S, d, R, u) {
+      legend: catNames().map((n, i) => [S.cat[i], n]).concat([[S.site, tr('Khu đất','Plot')]]) }; } },
+  heights: { name: 'Tầng cao lân cận', en: 'Neighbouring heights', draw(S, d, R, u) {
     const cl = h => mix(S.hLo, S.hHi, Math.min(1, Math.sqrt(h / 60)));
     return { svg: layerRoads(S, d, R) + layerBuildings(S, d, R, b => cl(b.h)) + layerSite(S, R, u),
-      legend: [[cl(3), '≤ 3 m'], [cl(10), '10 m'], [cl(25), '25 m'], [cl(60), '≥ 60 m'], [S.site, 'Khu đất']], extra: ' · chiều cao thiếu số liệu = ' + state.floors + ' tầng' }; } },
-  sun: { name: 'Nắng và bóng', needsSun: true, draw(S, d, R, u) {
+      legend: [[cl(3), '≤ 3 m'], [cl(10), '10 m'], [cl(25), '25 m'], [cl(60), '≥ 60 m'], [S.site, tr('Khu đất','Plot')]], extra: tr(' · chiều cao thiếu số liệu = ' + state.floors + ' tầng', ' · missing heights = ' + state.floors + ' floors') }; } },
+  sun: { name: 'Nắng và bóng', en: 'Sun and shadow', needsSun: true, draw(S, d, R, u) {
     const sp = sunAt(state.date, state.hour);
     let sh = '';
     if (sp.alt > 2) {
@@ -315,9 +318,9 @@ const DIAGRAMS = {
     if (sp.alt > 0) { const p = proj(sp.alt, sp.az); cur = `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r1(R / 55)}" fill="#ffc400" stroke="${S.ink}" stroke-width="${r1(R / 500)}"/>`; }
     const ring = `<circle r="${r1(ro)}" fill="none" stroke="${S.ink}" stroke-width="${r1(R / 1000)}" opacity=".4"/>`;
     return { svg: layerWater(S, d, R) + layerGreen(S, d, R, false) + layerRoads(S, d, R) + sh + layerBuildings(S, d, R, () => S.bld) + ring + arc + dots + cur + layerSite(S, R, u),
-      legend: [[S.shadow, 'Bóng đổ', 'sq'], [S.site, 'Quỹ đạo mặt trời', 'line'], ['#ffc400', 'Mặt trời hiện tại', 'dot']],
-      extra: ` · ${state.date} ${fmtHour(state.hour)} (giờ mặt trời) · cao ${sp.alt.toFixed(0)}° · phương vị ${sp.az.toFixed(0)}°` }; } },
-  wind: { name: 'Hoa gió', needsWind: true, draw(S, d, R, u) {
+      legend: [[S.shadow, tr('Bóng đổ','Shadow'), 'sq'], [S.site, tr('Quỹ đạo mặt trời','Sun path'), 'line'], ['#ffc400', tr('Mặt trời hiện tại','Current sun'), 'dot']],
+      extra: ` · ${state.date} ${fmtHour(state.hour)} (${tr('giờ mặt trời','solar time')}) · ${tr('cao','alt')} ${sp.alt.toFixed(0)}° · ${tr('phương vị','azimuth')} ${sp.az.toFixed(0)}°` }; } },
+  wind: { name: 'Hoa gió', en: 'Wind rose', needsWind: true, draw(S, d, R, u) {
     let rose = '', extra = '';
     const W = state.wind;
     if (W) {
@@ -335,20 +338,20 @@ const DIAGRAMS = {
         }
       }
       let grid = ''; for (const f of [.25, .5, .75, 1]) grid += `<circle r="${r1(rmax * f)}" fill="none" stroke="${S.ink}" stroke-width="${r1(R / 1500)}" opacity=".3"/>`;
-      grid += `<text x="${r1(R / 90)}" y="${r1(-rmax - R / 90)}" font-size="${r1(2.2 * u)}" fill="${S.ink}">${(maxF * 100).toFixed(0)}% giờ / hướng</text>`;
-      const dirs = ['B', 'ĐB', 'Đ', 'ĐN', 'N', 'TN', 'T', 'TB'];
+      grid += `<text x="${r1(R / 90)}" y="${r1(-rmax - R / 90)}" font-size="${r1(2.2 * u)}" fill="${S.ink}">${(maxF * 100).toFixed(0)}% ${tr('giờ / hướng','of hours / direction')}</text>`;
+      const dirs = tr(['B', 'ĐB', 'Đ', 'ĐN', 'N', 'TN', 'T', 'TB'], ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']);
       dirs.forEach((n, i) => { const a = i * 45 * Math.PI / 180, rr = rmax + 5 * u; grid += `<text x="${r1(rr * Math.sin(a))}" y="${r1(-rr * Math.cos(a) + u)}" font-size="${r1(2.6 * u)}" text-anchor="middle" font-weight="700" fill="${S.ink}">${n}</text>`; });
       const best = W.tbl.map((r, i) => [r.reduce((a, b) => a + b, 0), i]).sort((a, b) => b[0] - a[0])[0][1];
-      extra = ` · hướng gió chủ đạo: từ ${dirs[Math.round(best * 22.5 / 45) % 8]} (${(best * 22.5).toFixed(0)}°) · ${W.range[0]} → ${W.range[1]}`;
+      extra = ` · ${tr('hướng gió chủ đạo: từ','prevailing wind from')} ${dirs[Math.round(best * 22.5 / 45) % 8]} (${(best * 22.5).toFixed(0)}°) · ${W.range[0]} → ${W.range[1]}`;
       rose = `<g opacity=".92"><circle r="${r1(rmax + 9 * u)}" fill="${S.bg}" fill-opacity=".7"/>${grid}${rose}</g>`;
       return { svg: layerWater(S, d, R) + layerGreen(S, d, R, false) + layerRoads(S, d, R) + layerBuildings(S, d, R, () => S.bld) + rose + layerSite(S, R, u),
-        legend: [[cols[0], '< 3 m/s'], [cols[1], '3–6 m/s'], [cols[2], '6–10 m/s'], [cols[3], '> 10 m/s'], [S.site, 'Khu đất']], extra };
+        legend: [[cols[0], '< 3 m/s'], [cols[1], '3–6 m/s'], [cols[2], '6–10 m/s'], [cols[3], '> 10 m/s'], [S.site, tr('Khu đất','Plot')]], extra };
     }
-    return { svg: layerRoads(S, d, R) + layerBuildings(S, d, R, () => S.bld) + `<text y="0" font-size="${r1(4 * u)}" text-anchor="middle" fill="${S.ink}">Chưa có số liệu gió (cần kết nối Internet)</text>`, legend: [] };
+    return { svg: layerRoads(S, d, R) + layerBuildings(S, d, R, () => S.bld) + `<text y="0" font-size="${r1(4 * u)}" text-anchor="middle" fill="${S.ink}">${tr('Chưa có số liệu gió (cần kết nối Internet)','No wind data (internet connection required)')}</text>`, legend: [] };
   } },
-  stack: { name: 'Chồng lớp', draw(S, d, R, u) {
+  stack: { name: 'Chồng lớp', en: 'Layer stack', draw(S, d, R, u) {
     return { svg: layerLanduse(S, d, R, .22) + layerWater(S, d, R) + layerGreen(S, d, R) + layerRoads(S, d, R, true) + layerBuildings(S, d, R, b => mix(S.bg, S.cat[b.cat], .55), { stroke: .3 }) + layerRings(S, R, u) + layerSite(S, R, u),
-      legend: [[S.roads[0], 'Giao thông', 'line'], [S.green, 'Cây xanh'], [S.water, 'Nước'], [S.cat[0], 'Công trình'], [S.site, 'Khu đất']] }; } },
+      legend: [[S.roads[0], tr('Giao thông','Traffic'), 'line'], [S.green, tr('Cây xanh','Greenery')], [S.water, tr('Nước','Water')], [S.cat[0], tr('Công trình','Buildings')], [S.site, tr('Khu đất','Plot')]] }; } },
 };
 const fmtHour = h => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
 
@@ -360,7 +363,7 @@ function buildSVG(key) {
     `<defs><clipPath id="c"><rect x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}"/></clipPath></defs>` +
     `<rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="${S.bg}"/>` +
     `<rect x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}" fill="${S.land}"/>` +
-    `<g clip-path="url(#c)">${out.svg}</g>` + frame(S, R, u, D.name, out.legend, out.extra || '') + '</svg>';
+    `<g clip-path="url(#c)">${out.svg}</g>` + frame(S, R, u, tr(D.name, D.en), out.legend, out.extra || '') + '</svg>';
 }
 
 /* ---------- UI ---------- */
@@ -375,20 +378,21 @@ async function render() {
   $('#canvas').classList.toggle('hidden', is3d); $('#canvas3d').classList.toggle('hidden', !is3d); $('#hint3d').classList.toggle('hidden', !is3d);
   $('#sunCtl').classList.toggle('hidden', !(D.needsSun || is3d));
   if (is3d) {
-    if (!window.View3D) { busy(true, 'Đang nạp three.js…'); await new Promise(r => window.addEventListener('view3d-ready', r, { once: true })); busy(false); }
+    if (!window.View3D) { busy(true, tr('Đang nạp three.js…','Loading three.js…')); await new Promise(r => window.addEventListener('view3d-ready', r, { once: true })); busy(false); }
     View3D.show($('#canvas3d'), ctx3d());
-    const sp = sunAt(state.date, state.hour); $('#hourLbl').textContent = fmtHour(state.hour); $('#sunInfo').textContent = `Độ cao ${sp.alt.toFixed(1)}° · phương vị ${sp.az.toFixed(0)}° (từ Bắc, theo kim đồng hồ)`;
+    const sp = sunAt(state.date, state.hour); $('#hourLbl').textContent = fmtHour(state.hour); $('#sunInfo').textContent = sunTxt(sp);
     return;
   }
   if (D.needsWind && !state.wind) {
-    const tok = ++renderToken; busy(true, 'Đang tải số liệu gió…');
-    try { await loadWind(); } catch (e) { setStatus('Không tải được số liệu gió: ' + e.message, true); }
+    const tok = ++renderToken; busy(true, tr('Đang tải số liệu gió…','Loading wind data…'));
+    try { await loadWind(); } catch (e) { setStatus(tr('Không tải được số liệu gió: ','Could not load wind data: ') + e.message, true); }
     busy(false); if (tok !== renderToken) return;
   }
   $('#canvas').innerHTML = buildSVG(state.diagram);
-  if (D.needsSun) { const sp = sunAt(state.date, state.hour); $('#hourLbl').textContent = fmtHour(state.hour); $('#sunInfo').textContent = `Độ cao ${sp.alt.toFixed(1)}° · phương vị ${sp.az.toFixed(0)}° (từ Bắc, theo kim đồng hồ)`; }
+  if (D.needsSun) { const sp = sunAt(state.date, state.hour); $('#hourLbl').textContent = fmtHour(state.hour); $('#sunInfo').textContent = sunTxt(sp); }
 }
 
+const sunTxt = sp => tr(`Độ cao ${sp.alt.toFixed(1)}° · phương vị ${sp.az.toFixed(0)}° (từ Bắc, theo kim đồng hồ)`, `Altitude ${sp.alt.toFixed(1)}° · azimuth ${sp.az.toFixed(0)}° (clockwise from north)`);
 function ctx3d() {
   const S = STYLES[state.style], m = state.diagram;
   const cl = h => mix(S.hLo, S.hHi, Math.min(1, Math.sqrt(h / 60)));
@@ -399,8 +403,8 @@ function ctx3d() {
 }
 
 function buildLists() {
-  $('#diagrams').innerHTML = Object.entries(DIAGRAMS).map(([k, v]) => `<button data-k="${k}" class="${k === state.diagram ? 'on' : ''}">${v.name}</button>`).join('');
-  $('#styles').innerHTML = Object.entries(STYLES).map(([k, s]) => `<button class="sw ${k === state.style ? 'on' : ''}" data-k="${k}" title="${s.name}"><i><s style="background:${s.bg}"></s><s style="background:${s.bld}"></s><s style="background:${s.green}"></s><s style="background:${s.site}"></s></i><span>${s.name}</span></button>`).join('');
+  $('#diagrams').innerHTML = Object.entries(DIAGRAMS).map(([k, v]) => `<button data-k="${k}" class="${k === state.diagram ? 'on' : ''}">${tr(v.name, v.en)}</button>`).join('');
+  $('#styles').innerHTML = Object.entries(STYLES).map(([k, s]) => `<button class="sw ${k === state.style ? 'on' : ''}" data-k="${k}" title="${styleName(k)}"><i><s style="background:${s.bg}"></s><s style="background:${s.bld}"></s><s style="background:${s.green}"></s><s style="background:${s.site}"></s></i><span>${styleName(k)}</span></button>`).join('');
 }
 
 /* bản đồ chọn vị trí (Leaflet) */
@@ -428,16 +432,16 @@ function parseLocation(txt) {
 async function search() {
   const q = $('#q').value.trim(); if (!q) return;
   const ll = parseLocation(q);
-  if (ll) { setLoc(ll[0], ll[1]); state.name = 'Khu đất'; return setStatus('Đã đặt vị trí từ toạ độ / link.'); }
-  if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl)/.test(q)) return setStatus('Link rút gọn không đọc được. Hãy mở link rồi dán link dài hoặc toạ độ.', true);
-  setStatus('Đang tìm…');
+  if (ll) { setLoc(ll[0], ll[1]); state.name = '@site'; return setStatus(tr('Đã đặt vị trí từ toạ độ / link.','Location set from coordinates / link.')); }
+  if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl)/.test(q)) return setStatus(tr('Link rút gọn không đọc được. Hãy mở link rồi dán link dài hoặc toạ độ.','Short links cannot be read. Open the link and paste the long URL or coordinates.'), true);
+  setStatus(tr('Đang tìm…','Searching…'));
   try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'vi' } });
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': LANG.v } });
     const j = await r.json();
-    if (!j.length) return setStatus('Không tìm thấy địa chỉ.', true);
+    if (!j.length) return setStatus(tr('Không tìm thấy địa chỉ.','Address not found.'), true);
     setLoc(+j[0].lat, +j[0].lon, true, j[0].display_name.split(',').slice(0, 3).join(','));
-    setStatus('Đã tìm thấy: ' + j[0].display_name);
-  } catch (e) { setStatus('Lỗi tìm kiếm: ' + e.message, true); }
+    setStatus(tr('Đã tìm thấy: ','Found: ') + j[0].display_name);
+  } catch (e) { setStatus(tr('Lỗi tìm kiếm: ','Search error: ') + e.message, true); }
 }
 
 function readInputs() {
@@ -448,18 +452,18 @@ function readInputs() {
 
 async function load(demo) {
   readInputs();
-  setStatus(''); busy(true, demo ? 'Đang dựng khu giả lập…' : 'Đang tải dữ liệu OpenStreetMap…');
+  setStatus(''); busy(true, demo ? tr('Đang dựng khu giả lập…','Building sample area…') : tr('Đang tải dữ liệu OpenStreetMap…','Loading OpenStreetMap data…'));
   try {
-    if (demo) { state.dataId++; state.data = demoModel(state.radius, state.floors); state.name = 'Khu giả lập (dữ liệu mẫu)'; state.lat = 21.0285; state.lon = 105.8542; setLoc(state.lat, state.lon); state.wind = null; }
+    if (demo) { state.dataId++; state.data = demoModel(state.radius, state.floors); state.name = '@demo'; state.lat = 21.0285; state.lon = 105.8542; setLoc(state.lat, state.lon); state.wind = null; }
     else {
       const osm = await fetchOSM(state.lat, state.lon, state.radius);
       state.dataId++; state.data = buildModel(osm, state.lat, state.lon, state.floors);
       const n = state.data.buildings.length;
-      setStatus(`Đã tải: ${n} công trình, ${state.data.roads.length} đoạn đường, ${state.data.trees.length} cây.` + (n === 0 ? ' Khu vực này gần như chưa có dữ liệu nhà trên OSM.' : ''));
+      setStatus(tr(`Đã tải: ${n} công trình, ${state.data.roads.length} đoạn đường, ${state.data.trees.length} cây.` + (n === 0 ? ' Khu vực này gần như chưa có dữ liệu nhà trên OSM.' : ''), `Loaded: ${n} buildings, ${state.data.roads.length} road segments, ${state.data.trees.length} trees.` + (n === 0 ? ' This area has almost no building data on OSM.' : '')));
       state.wind = null;
     }
     await render();
-  } catch (e) { setStatus('Không tải được dữ liệu: ' + e.message + '. Thử lại sau ít phút hoặc giảm bán kính.', true); }
+  } catch (e) { setStatus(tr('Không tải được dữ liệu: ','Could not load data: ') + e.message + tr('. Thử lại sau ít phút hoặc giảm bán kính.','. Try again in a few minutes or reduce the radius.'), true); }
   busy(false);
 }
 
@@ -476,7 +480,7 @@ function toPng(svgText, w = 3200) {
 }
 const fname = k => `diathe-${k}-${state.style}`;
 async function exportAll() {
-  busy(true, 'Đang xuất…');
+  busy(true, tr('Đang xuất…','Exporting…'));
   const keep = state.diagram;
   try {
     if (!state.wind) { try { await loadWind(); } catch (e) { /* bỏ qua */ } }
@@ -490,6 +494,8 @@ const DXF_LAYERS = [
   ['RANH_DAT', 1], ['NHA', 7], ['DUONG_TRUC_CHINH', 5], ['DUONG_CHINH', 4], ['DUONG_KHU_VUC', 3], ['DUONG_BO_HEM', 8], ['DUONG_DICH_VU', 9],
   ['NUOC', 4], ['KENH_RACH', 4], ['THAM_XANH', 3], ['CAY', 92], ['CHUC_NANG', 6], ['GHI_CHU', 2],
 ];
+const DXF_EN = { RANH_DAT: 'PLOT', NHA: 'BUILDING', DUONG_TRUC_CHINH: 'ROAD_ARTERIAL', DUONG_CHINH: 'ROAD_MAIN', DUONG_KHU_VUC: 'ROAD_LOCAL', DUONG_BO_HEM: 'PATH_ALLEY', DUONG_DICH_VU: 'ROAD_SERVICE', NUOC: 'WATER', KENH_RACH: 'WATERWAY', THAM_XANH: 'GREEN', CAY: 'TREE', CHUC_NANG: 'LANDUSE', GHI_CHU: 'NOTES' };
+const ly = n => (LANG.v === 'en' ? DXF_EN[n] : n);
 function buildDXF() {
   const d = state.data, R = state.radius, out = [];
   const g = (c, v) => out.push(String(c), String(v));
@@ -509,28 +515,29 @@ function buildDXF() {
   g(0, 'SECTION'); g(2, 'TABLES');
   g(0, 'TABLE'); g(2, 'LTYPE'); g(70, 1); g(0, 'LTYPE'); g(2, 'CONTINUOUS'); g(70, 0); g(3, 'Solid line'); g(72, 65); g(73, 0); g(40, 0); g(0, 'ENDTAB');
   g(0, 'TABLE'); g(2, 'LAYER'); g(70, DXF_LAYERS.length);
-  for (const [n, c] of DXF_LAYERS) { g(0, 'LAYER'); g(2, n); g(70, 0); g(62, c); g(6, 'CONTINUOUS'); }
+  for (const [n, c] of DXF_LAYERS) { g(0, 'LAYER'); g(2, ly(n)); g(70, 0); g(62, c); g(6, 'CONTINUOUS'); }
   g(0, 'ENDTAB'); g(0, 'ENDSEC');
   g(0, 'SECTION'); g(2, 'ENTITIES');
-  for (const b of d.buildings) if (near(b.pts)) pl('NHA', ring(b.pts), true, b.h);
+  for (const b of d.buildings) if (near(b.pts)) pl(ly('NHA'), ring(b.pts), true, b.h);
   const roadLayer = ['DUONG_TRUC_CHINH', 'DUONG_CHINH', 'DUONG_KHU_VUC', 'DUONG_BO_HEM', 'DUONG_DICH_VU'];
-  for (const r of d.roads) if (near(r.pts)) pl(roadLayer[r.cls], r.pts, false);
-  for (const w of d.water) if (near(w)) pl('NUOC', ring(w), true);
-  for (const w of d.waterways) if (near(w.pts)) pl('KENH_RACH', w.pts, false);
-  for (const p of d.greens) if (near(p)) pl('THAM_XANH', ring(p), true);
-  for (const l of d.landuse) if (near(l.pts)) pl('CHUC_NANG', ring(l.pts), true);
-  for (const t of d.trees) if (Math.abs(t[0]) < R * 1.2 && Math.abs(t[1]) < R * 1.2) { g(0, 'CIRCLE'); g(8, 'CAY'); g(10, num(t[0])); g(20, num(-t[1])); g(30, 0); g(40, 3); }
-  if (state.siteOn) { const w = state.siteW / 2, h = state.siteD / 2; pl('RANH_DAT', [[-w, -h], [w, -h], [w, h], [-w, h]], true); }
+  for (const r of d.roads) if (near(r.pts)) pl(ly(roadLayer[r.cls]), r.pts, false);
+  for (const w of d.water) if (near(w)) pl(ly('NUOC'), ring(w), true);
+  for (const w of d.waterways) if (near(w.pts)) pl(ly('KENH_RACH'), w.pts, false);
+  for (const p of d.greens) if (near(p)) pl(ly('THAM_XANH'), ring(p), true);
+  for (const l of d.landuse) if (near(l.pts)) pl(ly('CHUC_NANG'), ring(l.pts), true);
+  for (const t of d.trees) if (Math.abs(t[0]) < R * 1.2 && Math.abs(t[1]) < R * 1.2) { g(0, 'CIRCLE'); g(8, ly('CAY')); g(10, num(t[0])); g(20, num(-t[1])); g(30, 0); g(40, 3); }
+  if (state.siteOn) { const w = state.siteW / 2, h = state.siteD / 2; pl(ly('RANH_DAT'), [[-w, -h], [w, -h], [w, h], [-w, h]], true); }
   // ghi chú
-  const txt = (y, t) => { g(0, 'TEXT'); g(8, 'GHI_CHU'); g(10, num(-R)); g(20, num(y)); g(30, 0); g(40, num(Math.max(R / 60, 2))); g(1, t); };
-  txt(R + R / 20, `Dia The - ${state.name} - ban kinh ${state.radius} m`);
-  txt(R + R / 10, `Tam: ${state.lat.toFixed(6)}, ${state.lon.toFixed(6)} (goc 0,0) - don vi: met - Bac huong len +Y`);
+  const txt = (y, t) => { g(0, 'TEXT'); g(8, ly('GHI_CHU')); g(10, num(-R)); g(20, num(y)); g(30, 0); g(40, num(Math.max(R / 60, 2))); g(1, t); };
+  txt(R + R / 20, `Dia The - ${pname().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')} - ${tr('ban kinh','radius')} ${state.radius} m`);
+  txt(R + R / 10, tr(`Tam: ${state.lat.toFixed(6)}, ${state.lon.toFixed(6)} (goc 0,0) - don vi: met - Bac huong len +Y`, `Centre: ${state.lat.toFixed(6)}, ${state.lon.toFixed(6)} (origin 0,0) - units: metres - North is +Y`));
   g(0, 'ENDSEC'); g(0, 'EOF');
   return out.join('\r\n') + '\r\n';
 }
 
 function init() {
-  buildLists(); initMap();
+  applyStatic(); buildLists(); initMap();
+  document.querySelectorAll('.lang button').forEach(b => b.onclick = () => { LANG.v = b.dataset.l; localStorage.setItem('dt-lang', LANG.v); applyStatic(); buildLists(); setStatus(''); if (state.data) render(); });
   $('#lat').value = state.lat.toFixed(5); $('#lon').value = state.lon.toFixed(5);
   $('#date').value = state.date;
   $('#btnSearch').onclick = search; $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
@@ -546,10 +553,10 @@ function init() {
   document.querySelectorAll('[data-date]').forEach(b => b.onclick = () => { state.date = new Date().getFullYear() + '-' + b.dataset.date; $('#date').value = state.date; render(); });
   $('#btnSvg').onclick = () => state.data && download(fname(state.diagram) + '.svg', new Blob([buildSVG(state.diagram)], { type: 'image/svg+xml' }));
   $('#btnPng').onclick = async () => { if (!state.data) return; if (state.view === '3d' && window.View3D) download(`diathe-3d-${state.style}.png`, await View3D.png()); else download(fname(state.diagram) + '.png', await toPng(buildSVG(state.diagram))); };
-  $('#btnGlb').onclick = async () => { if (!state.data) return; if (!window.View3D) return setStatus('three.js chưa nạp xong, thử lại.', true); busy(true, 'Đang xuất GLB…'); try { download(`diathe-3d-${state.style}.glb`, await View3D.glb(ctx3d())); } catch (e) { setStatus('Lỗi xuất GLB: ' + e.message, true); } busy(false); };
+  $('#btnGlb').onclick = async () => { if (!state.data) return; if (!window.View3D) return setStatus(tr('three.js chưa nạp xong, thử lại.','three.js is still loading, try again.'), true); busy(true, tr('Đang xuất GLB…','Exporting GLB…')); try { download(`diathe-3d-${state.style}.glb`, await View3D.glb(ctx3d())); } catch (e) { setStatus(tr('Lỗi xuất GLB: ','GLB export error: ') + e.message, true); } busy(false); };
   const setView = v => { state.view = v; $('#v2d').classList.toggle('on', v === '2d'); $('#v3d').classList.toggle('on', v === '3d'); if (v === '2d' && window.View3D) View3D.hide(); render(); };
   $('#v2d').onclick = () => setView('2d'); $('#v3d').onclick = () => setView('3d');
-  $('#btnDxf').onclick = () => { if (!state.data) return; download('diathe-cad.dxf', new Blob([buildDXF()], { type: 'application/dxf' })); setStatus('Đã xuất DXF: gốc (0,0) là tâm khu đất, đơn vị mét, nhà có thickness = chiều cao.'); };
+  $('#btnDxf').onclick = () => { if (!state.data) return; download('diathe-cad.dxf', new Blob([buildDXF()], { type: 'application/dxf' })); setStatus(tr('Đã xuất DXF: gốc (0,0) là tâm khu đất, đơn vị mét, nhà có thickness = chiều cao.','DXF exported: origin (0,0) is the plot centre, units are metres, buildings carry thickness = height.')); };
   $('#btnAll').onclick = () => state.data && exportAll();
   $('#hourLbl').textContent = fmtHour(state.hour);
 }

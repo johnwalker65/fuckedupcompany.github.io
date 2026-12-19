@@ -8,6 +8,7 @@
 
 - Xuất DXF (AutoCAD, R12 ASCII, đơn vị mét): chia layer NHA (có thickness = chiều cao), DUONG_*, NUOC, THAM_XANH, CAY, CHUC_NANG, RANH_DAT; gốc (0,0) là tâm khu đất, Bắc hướng +Y.
 - Xem 3D (three.js): xoay/zoom bằng chuột, bóng đổ theo ngày giờ, tô màu theo diagram đang chọn; xuất PNG và GLB (mở được trong Blender, 3ds Max).
+- Hai ngôn ngữ Việt / English (nút VI / EN ở đầu panel; áp dụng cho giao diện, bản vẽ xuất ra và tên layer DXF).
 - "Thử với khu giả lập" chạy offline để thử giao diện.
 
 Chạy thử: `python3 -m http.server` rồi mở http://localhost:8000 (xem 3D cần chạy qua http, không mở thẳng file). Leaflet và three.js nằm trong `vendor/`.
