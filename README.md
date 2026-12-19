@@ -4,7 +4,7 @@
 
 - Chọn vị trí: tìm địa chỉ, dán link Google Maps / toạ độ, hoặc click trên bản đồ.
 - Dữ liệu: OpenStreetMap (Overpass API) cho nhà, đường, cây, nước, công năng; Open-Meteo (ERA5) cho gió.
-- 12 loại bản vẽ: tổng quan, đặc và rỗng, mạng lưới đường, mảng xanh, sông hồ, chức năng lân cận, tầng cao, địa hình (đồng mức + tô độ cao + đổ bóng nổi), độ dốc (phân cấp % + chiều dốc xuống), nắng và bóng (chọn ngày/giờ), hoa gió, chồng lớp.
+- 13 loại bản vẽ: tổng quan, đặc và rỗng, mạng lưới đường, mảng xanh, sông hồ, chức năng lân cận, tầng cao, địa hình (đồng mức + tô độ cao + đổ bóng nổi), độ dốc (phân cấp % + chiều dốc xuống), số giờ nắng (tổng giờ nắng trực tiếp trong ngày có trừ bóng nhà), nắng và bóng (chọn ngày/giờ), hoa gió, chồng lớp.
 - 3D có địa hình thật: mặt đất nhô theo cao độ, nhà, cây và khu đất đặt đúng cao độ, bóng đổ rơi lên sườn dốc, có thanh phóng đại độ cao; chọn bản vẽ "Địa hình" hoặc "Độ dốc" để tô màu mặt đất theo độ cao hoặc độ dốc.
 - Cao độ lấy từ tile Terrarium (AWS Open Data; SRTM ~30 m). Với lô đất nhỏ nên dùng bản đo đạc riêng. Đường đồng mức được xuất kèm cao độ trong DXF.
 

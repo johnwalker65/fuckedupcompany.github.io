@@ -280,6 +280,37 @@ const hyp = t => { const f = Math.max(0, Math.min(1, t)) * (HYP.length - 1), i =
 const SLOPE_CLS = [2, 5, 10, 20], SLOPE_COL = ['#9fd18b', '#d7e57b', '#f5c64f', '#ee8a3a', '#c9302c'];
 const slopeCls = p => { let c = 0; while (c < 4 && p >= SLOPE_CLS[c]) c++; return c; };
 const noTerrain = (S, d, R, u, why) => ({ svg: layerRoads(S, d, R) + layerBuildings(S, d, R, () => S.bld) + `<text y="0" font-size="${r1(4 * u)}" text-anchor="middle" fill="${S.ink}">${tr('Không tải được số liệu địa hình', 'Terrain data unavailable')}</text>`, legend: [] });
+/* ---------- số giờ nắng: cộng dồn mặt nạ bóng đổ mỗi 15 phút trong ngày ---------- */
+const SUNH_COL = ['#35427a', '#4f8fb8', '#9bcf8e', '#f2d45c', '#f28c28'];
+let SH_CACHE = null;
+function sunHours(d, R) {
+  const key = [state.dataId, state.date, R, state.lat.toFixed(3), state.lon.toFixed(3), state.siteOn, state.siteW, state.siteD].join('|');
+  if (SH_CACHE && SH_CACHE.key === key) return SH_CACHE;
+  const SZ = 320, k = SZ / (2 * R), c = document.createElement('canvas'); c.width = c.height = SZ;
+  const g = c.getContext('2d', { willReadFrequently: true }), acc = new Uint8Array(SZ * SZ), step = .25;
+  const X = x => (x + R) * k, Y = y => (y + R) * k, blds = d.buildings.filter(b => inView(b.pts, R * 1.8));
+  let samples = 0;
+  for (let h = 3; h <= 21; h += step) {
+    const sp = sunAt(state.date, h); if (sp.alt < 3) continue; samples++;
+    g.clearRect(0, 0, SZ, SZ); g.fillStyle = '#000';
+    const sa = (sp.az + 180) * Math.PI / 180, tn = Math.tan(sp.alt * Math.PI / 180);
+    for (const b of blds) {
+      const L = Math.min(b.h / tn, R * .8), vx = Math.sin(sa) * L, vy = -Math.cos(sa) * L, p = b.pts;
+      for (let i = 0; i < p.length - 1; i++) { g.beginPath(); g.moveTo(X(p[i][0]), Y(p[i][1])); g.lineTo(X(p[i + 1][0]), Y(p[i + 1][1])); g.lineTo(X(p[i + 1][0] + vx), Y(p[i + 1][1] + vy)); g.lineTo(X(p[i][0] + vx), Y(p[i][1] + vy)); g.closePath(); g.fill(); }
+      g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q[0] + vx), Y(q[1] + vy)) : g.moveTo(X(q[0] + vx), Y(q[1] + vy)))); g.closePath(); g.fill();
+    }
+    const im = g.getImageData(0, 0, SZ, SZ).data;
+    for (let i = 0; i < SZ * SZ; i++) if (im[i * 4 + 3] < 128) acc[i]++;
+  }
+  const out = document.createElement('canvas'); out.width = out.height = SZ; const og = out.getContext('2d'), od = og.createImageData(SZ, SZ);
+  const cls = hrs => (hrs < 2 ? 0 : hrs < 4 ? 1 : hrs < 6 ? 2 : hrs < 8 ? 3 : 4);
+  for (let i = 0; i < SZ * SZ; i++) { const col = hexRGB(SUNH_COL[cls(acc[i] * step)]); od.data[i * 4] = col[0]; od.data[i * 4 + 1] = col[1]; od.data[i * 4 + 2] = col[2]; od.data[i * 4 + 3] = samples ? 235 : 0; }
+  og.putImageData(od, 0, 0);
+  // trung bình trong lô đất
+  let sum = 0, cnt = 0; const w = state.siteW / 2, hh = state.siteD / 2;
+  for (let y = -hh; y <= hh; y += 1) for (let x = -w; x <= w; x += 1) { const i = Math.min(SZ - 1, Math.max(0, Math.floor(Y(y)))) * SZ + Math.min(SZ - 1, Math.max(0, Math.floor(X(x)))); sum += acc[i] * step; cnt++; }
+  return (SH_CACHE = { key, canvas: out, daylight: samples * step, plot: cnt ? sum / cnt : 0 });
+}
 /* texture mặt đất cho 3D: nền + nước + cây xanh + đường + khu đất, vẽ từ trên xuống */
 function groundCanvas(T, S, d, R, mode, mixLand) {
   const SZ = 2048, k = SZ / (2 * R), c = document.createElement('canvas'); c.width = c.height = SZ; const g = c.getContext('2d');
@@ -292,6 +323,7 @@ function groundCanvas(T, S, d, R, mode, mixLand) {
     g.imageSmoothingEnabled = mode === 'terrain'; const o = T.cs / 2;
     g.drawImage(base, X(-R - o), Y(-R - o), (2 * R + 2 * o) * k, (2 * R + 2 * o) * k);
   }
+  if (mode === 'sunhours') { g.imageSmoothingEnabled = true; g.drawImage(sunHours(d, R).canvas, 0, 0, SZ, SZ); } else {
   if (mode === 'landuse') d.landuse.forEach(l => poly(l.pts, mixLand(l.cat)));
   d.water.forEach(p => poly(p, S.water)); d.waterways.forEach(w => line(w.pts, S.water, w.w));
   d.greens.forEach(p => poly(p, S.green));
@@ -299,6 +331,7 @@ function groundCanvas(T, S, d, R, mode, mixLand) {
   const RWd = [16, 12, 8, 2.5, 4];
   for (const cl of ord) for (const r of d.roads) if (r.cls === cl) line(r.pts, cl === 3 ? S.roadLine : S.roadLine, cl === 3 ? 1.2 : RWd[cl] + 1.6, cl === 3 ? 3 : 0);
   for (const cl of ord) if (cl !== 3) for (const r of d.roads) if (r.cls === cl) line(r.pts, rc, RWd[cl]);
+  }
   if (state.siteOn) { const w = state.siteW / 2, h = state.siteD / 2; g.globalAlpha = .75; poly([[-w, -h], [w, -h], [w, h], [-w, h]], S.site); g.globalAlpha = 1; }
   return c;
 }
@@ -448,6 +481,12 @@ const DIAGRAMS = {
     return { svg: img + `<path d="${arr}" fill="none" stroke="${S.ink}" stroke-opacity=".6" stroke-width="${r1(R / 700)}" stroke-linecap="round"/>` + outlineBld(S, d, R) + layerSite(S, R, u),
       legend: SLOPE_COL.map((c, q) => [c, cl[q]]).concat([[S.ink, tr('Chiều dốc xuống', 'Downhill'), 'line'], [S.site, tr('Khu đất', 'Plot')]]),
       extra: tr(` · độ dốc tại khu đất ${sp0.toFixed(1)}% · trung bình ${avg.toFixed(1)}%`, ` · slope at plot ${sp0.toFixed(1)}% · average ${avg.toFixed(1)}%`) }; } },
+  sunhours: { name: 'Số giờ nắng', en: 'Sun hours', needsSun: true, draw(S, d, R, u) {
+    const sh = sunHours(d, R), cl = ['< 2 h', '2–4 h', '4–6 h', '6–8 h', '> 8 h'];
+    const img = `<image href="${sh.canvas.toDataURL('image/png')}" x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}" preserveAspectRatio="none"/>`;
+    return { svg: img + `<g opacity=".25">` + layerRoads(S, d, R) + '</g>' + layerBuildings(S, d, R, () => S.bld, { stroke: Math.max(R / 700, .4) }) + layerSite(S, R, u),
+      legend: SUNH_COL.map((c, i) => [c, cl[i]]).concat([[S.bld, tr('Mái nhà', 'Roofs')], [S.site, tr('Khu đất', 'Plot')]]),
+      extra: tr(` · ${state.date} · có nắng khả dụng ${sh.daylight.toFixed(1)} h · lô đất nhận TB ${sh.plot.toFixed(1)} h`, ` · ${state.date} · usable daylight ${sh.daylight.toFixed(1)} h · plot gets avg ${sh.plot.toFixed(1)} h`) }; } },
   sun: { name: 'Nắng và bóng', en: 'Sun and shadow', needsSun: true, draw(S, d, R, u) {
     const sp = sunAt(state.date, state.hour);
     let sh = '';
@@ -529,7 +568,7 @@ async function render() {
   $('#empty').classList.add('hidden');
   const D = DIAGRAMS[state.diagram], is3d = state.view === '3d';
   $('#canvas').classList.toggle('hidden', is3d); $('#canvas3d').classList.toggle('hidden', !is3d); $('#hint3d').classList.toggle('hidden', !is3d);
-  $('#sunCtl').classList.toggle('hidden', !(D.needsSun || is3d)); $('#terrCtl').classList.toggle('hidden', !is3d);
+  $('#sunCtl').classList.toggle('hidden', !(D.needsSun || is3d)); $('#hour').closest('label').classList.toggle('hidden', state.diagram === 'sunhours' && !is3d); $('#terrCtl').classList.toggle('hidden', !is3d);
   if (is3d) {
     if (!window.View3D) { busy(true, tr('Đang nạp three.js…','Loading three.js…')); await new Promise(r => window.addEventListener('view3d-ready', r, { once: true })); busy(false); }
     if (!(state.terrain && state.terrain.key === terrKey())) {
@@ -562,7 +601,7 @@ function ctx3d() {
   return { S, data: state.data, R: state.radius, mode: m, bldColor, mixLand: c => mix(S.bg, S.cat[c], .4), sun: sunAt(state.date, state.hour),
     siteOn: state.siteOn, siteW: state.siteW, siteD: state.siteD,
     terrain: T3, ex: state.exag, getGround: () => groundCanvas(T3, S, state.data, state.radius, m, c => mix(S.bg, S.cat[c], .4)),
-    key: [state.dataId, state.style, m, state.siteOn, state.siteW, state.siteD, state.radius, T3 ? 'T' : 'F', state.exag].join('|') };
+    key: [state.dataId, state.style, m, state.siteOn, state.siteW, state.siteD, state.radius, T3 ? 'T' : 'F', state.exag, m === 'sunhours' ? state.date : ''].join('|') };
 }
 
 function buildLists() {
