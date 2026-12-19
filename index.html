@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Site Diagram – Phân tích khu đất</title>
+<meta name="description" content="Chọn vị trí trên bản đồ, nhận diagram phân tích khu đất: hình nền, giao thông, cây xanh, mặt nước, công năng, chiều cao, nắng bóng đổ, gió. Xuất PNG, SVG.">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <header class="brand"><b>Site Diagram</b><span>phân tích khu đất cho kiến trúc sư</span></header>
+
+    <section>
+      <h3>1. Vị trí</h3>
+      <div class="row">
+        <input id="q" type="search" placeholder="Tìm địa chỉ, hoặc dán link Google Maps / toạ độ" autocomplete="off">
+        <button id="btnSearch" class="sm">Tìm</button>
+      </div>
+      <div id="pick"></div>
+      <div class="row small">
+        <label>Vĩ độ <input id="lat" type="number" step="0.00001"></label>
+        <label>Kinh độ <input id="lon" type="number" step="0.00001"></label>
+      </div>
+      <div class="row small">
+        <label>Bán kính
+          <select id="radius">
+            <option value="150">150 m</option>
+            <option value="250">250 m</option>
+            <option value="400" selected>400 m</option>
+            <option value="600">600 m</option>
+            <option value="800">800 m</option>
+          </select>
+        </label>
+        <label>Số tầng mặc định <input id="floors" type="number" min="1" max="60" value="3"></label>
+      </div>
+      <div class="row small">
+        <label class="chk"><input id="siteOn" type="checkbox" checked> Vẽ khu đất</label>
+        <label>Rộng (m) <input id="siteW" type="number" min="5" max="300" value="20"></label>
+        <label>Sâu (m) <input id="siteD" type="number" min="5" max="300" value="30"></label>
+      </div>
+      <div class="row">
+        <button id="btnLoad" class="primary">Tải dữ liệu khu đất</button>
+        <button id="btnDemo">Khu đất mẫu</button>
+      </div>
+      <div id="status" class="status"></div>
+    </section>
+
+    <section>
+      <h3>2. Diagram</h3>
+      <div id="diagrams" class="list"></div>
+      <div id="sunCtl" class="ctl hidden">
+        <label>Ngày <input id="date" type="date"></label>
+        <div class="row small">
+          <button class="sm" data-date="03-20">Xuân phân</button>
+          <button class="sm" data-date="06-21">Hạ chí</button>
+          <button class="sm" data-date="09-22">Thu phân</button>
+          <button class="sm" data-date="12-21">Đông chí</button>
+        </div>
+        <label>Giờ mặt trời: <b id="hourLbl"></b>
+          <input id="hour" type="range" min="5" max="19" step="0.25" value="10">
+        </label>
+        <div id="sunInfo" class="muted"></div>
+      </div>
+    </section>
+
+    <section>
+      <h3>3. Phong cách</h3>
+      <div id="styles" class="swatches"></div>
+    </section>
+
+    <section>
+      <h3>4. Xuất file</h3>
+      <div class="row">
+        <button id="btnPng" class="primary">PNG</button>
+        <button id="btnSvg">SVG</button>
+        <button id="btnAll">Tất cả (PNG)</button>
+      </div>
+    </section>
+
+    <footer>
+      Dữ liệu bản đồ © OpenStreetMap contributors (ODbL). Khí hậu: Open-Meteo (ERA5).
+      Chiều cao nhà thiếu số liệu được ước tính theo số tầng mặc định. Chỉ dùng cho giai đoạn ý tưởng, không dùng để xin phép xây dựng.
+    </footer>
+  </aside>
+
+  <main class="stage">
+    <div id="empty" class="empty">
+      <h1>Hiểu khu đất<br>trước khi đặt nét vẽ đầu tiên</h1>
+      <p>Chọn vị trí trên bản đồ rồi bấm <b>Tải dữ liệu khu đất</b>, hoặc thử ngay với <b>Khu đất mẫu</b>.</p>
+    </div>
+    <div id="canvas" class="canvas hidden"></div>
+    <div id="busy" class="busy hidden"><div class="spin"></div><span id="busyTxt">Đang tải…</span></div>
+  </main>
+</div>
+<script src="vendor/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
